@@ -38,7 +38,7 @@ namespace ClaudeCode3D.Scene
             surface.name = "Surface";
             surface.transform.position = pos + new Vector3(0, 0.4f, 0);
             surface.transform.localScale = new Vector3(3f, 0.1f, 1.5f);
-            surface.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.55f, 0.4f, 0.25f));
+            surface.GetComponent<Renderer>().material = LowPolyMaterials.Wood;
             surface.transform.SetParent(deskObj.transform);
 
             // Desk legs
@@ -50,25 +50,41 @@ namespace ClaudeCode3D.Scene
                 float lz = (i < 2 ? -0.6f : 0.6f);
                 leg.transform.position = pos + new Vector3(lx, 0.2f, lz);
                 leg.transform.localScale = new Vector3(0.1f, 0.4f, 0.1f);
-                leg.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.3f, 0.3f, 0.3f));
+                leg.GetComponent<Renderer>().material = LowPolyMaterials.Metal;
                 leg.transform.SetParent(deskObj.transform);
             }
 
-            // Chair
+            // Chair seat
             var chair = GameObject.CreatePrimitive(PrimitiveType.Cube);
             chair.name = "Chair";
             chair.transform.position = pos + new Vector3(0, 0.25f, -1.2f);
             chair.transform.localScale = new Vector3(0.8f, 0.5f, 0.8f);
-            chair.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.2f, 0.2f, 0.2f));
+            chair.GetComponent<Renderer>().material = LowPolyMaterials.Fabric;
             chair.transform.SetParent(deskObj.transform);
+
+            // Monitor stand (thin metal cylinder between desk and monitor)
+            var monitorStand = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            monitorStand.name = "MonitorStand";
+            monitorStand.transform.position = pos + new Vector3(0, 0.65f, 0.5f);
+            monitorStand.transform.localScale = new Vector3(0.08f, 0.2f, 0.08f);
+            monitorStand.GetComponent<Renderer>().material = LowPolyMaterials.Metal;
+            monitorStand.transform.SetParent(deskObj.transform);
 
             // Monitor
             var monitor = GameObject.CreatePrimitive(PrimitiveType.Quad);
             monitor.name = "Monitor";
             monitor.transform.position = pos + new Vector3(0, 1.1f, 0.5f);
             monitor.transform.localScale = new Vector3(1.5f, 0.9f, 1f);
-            monitor.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.1f, 0.1f, 0.15f));
+            monitor.GetComponent<Renderer>().material = LowPolyMaterials.Screen;
             monitor.transform.SetParent(deskObj.transform);
+
+            // Keyboard (thin flat cube, dark)
+            var keyboard = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            keyboard.name = "Keyboard";
+            keyboard.transform.position = pos + new Vector3(0, 0.46f, 0.0f);
+            keyboard.transform.localScale = new Vector3(0.8f, 0.02f, 0.3f);
+            keyboard.GetComponent<Renderer>().material = LowPolyMaterials.Colored(new Color(0.12f, 0.12f, 0.12f), 0.5f);
+            keyboard.transform.SetParent(deskObj.transform);
 
             // Construction animation: scale from 0
             deskObj.transform.localScale = Vector3.zero;
@@ -98,7 +114,7 @@ namespace ClaudeCode3D.Scene
             // Turn all renderers gray
             foreach (var r in info.deskTransform.GetComponentsInChildren<Renderer>())
             {
-                var grayMat = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.5f, 0.5f, 0.5f, 0.6f));
+                var grayMat = LowPolyMaterials.Colored(new Color(0.5f, 0.5f, 0.5f), 0.1f);
                 r.material = grayMat;
             }
 

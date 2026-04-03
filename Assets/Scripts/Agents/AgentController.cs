@@ -35,23 +35,28 @@ namespace ClaudeCode3D.Agents
             // Build visual
             var config = AgentAppearance.GetConfig(agentType);
 
-            // Body (capsule)
+            // Body (capsule) - use type-appropriate material
             var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             body.name = "Body";
             body.transform.SetParent(transform);
             body.transform.localPosition = new Vector3(0, 1f, 0);
             body.transform.localScale = new Vector3(0.6f, 0.6f, 0.6f);
             bodyRenderer = body.GetComponent<Renderer>();
-            normalMaterial = ClaudeCode3D.Core.MaterialFactory.Create(config.bodyColor);
+
+            // Coordinator gets a suit, others get hoodie, then tint with agent color
+            bool isCoordinator = agentType?.ToLower() == "coordinator";
+            normalMaterial = isCoordinator ? LowPolyMaterials.Suit : LowPolyMaterials.Hoodie;
+            // Tint with the agent's configured body color
+            normalMaterial.color = Color.Lerp(normalMaterial.color, config.bodyColor, 0.6f);
             bodyRenderer.material = normalMaterial;
 
-            // Head (sphere)
+            // Head (sphere) - skin tone
             var head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             head.name = "Head";
             head.transform.SetParent(transform);
             head.transform.localPosition = new Vector3(0, 1.8f, 0);
             head.transform.localScale = new Vector3(0.4f, 0.4f, 0.4f);
-            head.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.9f, 0.8f, 0.7f)); // skin
+            head.GetComponent<Renderer>().material = LowPolyMaterials.Skin;
 
             // Accent (hat/accessory on head)
             var accent = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -59,10 +64,10 @@ namespace ClaudeCode3D.Agents
             accent.transform.SetParent(head.transform);
             accent.transform.localPosition = new Vector3(0, 0.6f, 0);
             accent.transform.localScale = new Vector3(0.8f, 0.3f, 0.8f);
-            accent.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(config.accentColor);
+            accent.GetComponent<Renderer>().material = LowPolyMaterials.Colored(config.accentColor, 0.3f);
 
             // Error material (red)
-            errorMaterial = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.9f, 0.15f, 0.1f));
+            errorMaterial = LowPolyMaterials.Colored(new Color(0.9f, 0.15f, 0.1f), 0.5f);
 
             // State change handler
             StateMachine.OnStateChanged += OnStateChanged;
