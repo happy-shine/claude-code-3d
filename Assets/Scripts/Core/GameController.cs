@@ -38,6 +38,32 @@ namespace ClaudeCode3D.Core
             var parser = new SessionParser();
             var list = parser.ListSessions();
             sessions = list.ToArray();
+
+            Debug.Log($"[GameController] Found {sessions.Length} sessions");
+
+            // Auto-start replay with first session for testing
+            if (sessions.Length > 0)
+            {
+                Debug.Log($"[GameController] Auto-starting replay: {sessions[0].filePath}");
+                // Delay one frame to let all managers initialize
+                StartCoroutine(AutoStartReplay(sessions[0].filePath));
+            }
+        }
+
+        System.Collections.IEnumerator AutoStartReplay(string path)
+        {
+            // Wait for all managers to initialize
+            yield return new WaitForSeconds(1f);
+
+            Debug.Log($"[GameController] AutoStartReplay firing, TimelineController.Instance={TimelineController.Instance != null}");
+
+            if (TimelineController.Instance == null)
+            {
+                Debug.LogError("[GameController] TimelineController.Instance is null, cannot start replay");
+                yield break;
+            }
+
+            StartReplay(path);
         }
 
         void OnGUI()

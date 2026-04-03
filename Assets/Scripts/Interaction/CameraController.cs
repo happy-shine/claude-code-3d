@@ -27,8 +27,10 @@ namespace ClaudeCode3D.Interaction
 
         void Start()
         {
-            distance = 40f;
-            focusPoint = new Vector3(0, 0, 10f);
+            distance = 60f;
+            pitch = 55f;
+            yaw = 0f;
+            focusPoint = new Vector3(0, 0, 0);
             UpdateCameraPosition();
         }
 

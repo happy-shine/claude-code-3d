@@ -12,8 +12,8 @@ namespace ClaudeCode3D.Scene
         int deskCount = 0;
 
         // Layout config
-        float startX = -20f;
-        float startZ = 0f;
+        float startX = -12f;
+        float startZ = 5f;
         float spacingX = 8f;
         float spacingZ = 6f;
         int desksPerRow = 5;
