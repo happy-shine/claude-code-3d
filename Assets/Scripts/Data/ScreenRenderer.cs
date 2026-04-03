@@ -38,7 +38,7 @@ namespace ClaudeCode3D.Data
         {
             switch (evt.type)
             {
-                case EventType.ToolEnd:
+                case VizEventType.ToolEnd:
                     if (evt.data?.toolResult != null)
                     {
                         string display = $"[{evt.data.toolName ?? "Tool"}] Result:\n\n";
@@ -49,15 +49,15 @@ namespace ClaudeCode3D.Data
                     }
                     break;
 
-                case EventType.AgentSpawn:
+                case VizEventType.AgentSpawn:
                     RenderText($"New Agent Spawned\n\nType: {evt.agentType}\nID: {evt.agentId}\n\n{evt.data?.description}");
                     break;
 
-                case EventType.AgentComplete:
+                case VizEventType.AgentComplete:
                     RenderText($"Agent Completed\n\nID: {evt.agentId}\nStatus: {evt.data?.status}\n\n{evt.data?.result}");
                     break;
 
-                case EventType.Error:
+                case VizEventType.Error:
                     RenderText($"ERROR\n\nType: {evt.data?.errorType}\n\n{evt.data?.errorMessage}", true);
                     break;
             }

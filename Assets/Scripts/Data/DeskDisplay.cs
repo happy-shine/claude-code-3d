@@ -29,7 +29,7 @@ namespace ClaudeCode3D.Data
         {
             string agentId = evt.agentId ?? "main";
 
-            if (evt.type == EventType.LLMTurn)
+            if (evt.type == VizEventType.LLMTurn)
             {
                 if (!turnCounts.ContainsKey(agentId))
                     turnCounts[agentId] = 0;
@@ -37,7 +37,7 @@ namespace ClaudeCode3D.Data
 
                 UpdateMonitor(agentId, evt);
             }
-            else if (evt.type == EventType.ToolStart || evt.type == EventType.ToolEnd)
+            else if (evt.type == VizEventType.ToolStart || evt.type == VizEventType.ToolEnd)
             {
                 UpdateMonitor(agentId, evt);
             }

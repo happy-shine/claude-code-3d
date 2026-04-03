@@ -5,7 +5,7 @@ using Newtonsoft.Json.Converters;
 namespace ClaudeCode3D.Core
 {
     [JsonConverter(typeof(StringEnumConverter))]
-    public enum EventType
+    public enum VizEventType
     {
         AgentSpawn,
         AgentComplete,
@@ -25,7 +25,7 @@ namespace ClaudeCode3D.Core
     [Serializable]
     public class VisualizationEvent
     {
-        public EventType type;
+        public VizEventType type;
         public string timestamp;
         public string agentId;
         public string agentType;

@@ -47,7 +47,7 @@ namespace ClaudeCode3D.Parsers
                             var input = block["input"];
                             return new VisualizationEvent
                             {
-                                type = EventType.AgentSpawn,
+                                type = VizEventType.AgentSpawn,
                                 timestamp = ts,
                                 agentId = block["id"]?.ToString(),
                                 agentType = input?["subagent_type"]?.ToString() ?? "general-purpose",
@@ -63,7 +63,7 @@ namespace ClaudeCode3D.Parsers
                         {
                             return new VisualizationEvent
                             {
-                                type = EventType.MessageSend,
+                                type = VizEventType.MessageSend,
                                 timestamp = ts,
                                 agentId = block["input"]?["to"]?.ToString(),
                                 data = new EventData
@@ -75,7 +75,7 @@ namespace ClaudeCode3D.Parsers
 
                         return new VisualizationEvent
                         {
-                            type = EventType.ToolStart,
+                            type = VizEventType.ToolStart,
                             timestamp = ts,
                             data = new EventData
                             {
@@ -93,7 +93,7 @@ namespace ClaudeCode3D.Parsers
             {
                 return new VisualizationEvent
                 {
-                    type = EventType.LLMTurn,
+                    type = VizEventType.LLMTurn,
                     timestamp = ts,
                     data = new EventData
                     {
@@ -118,7 +118,7 @@ namespace ClaudeCode3D.Parsers
                     {
                         return new VisualizationEvent
                         {
-                            type = EventType.ToolEnd,
+                            type = VizEventType.ToolEnd,
                             timestamp = ts,
                             data = new EventData
                             {
@@ -139,7 +139,7 @@ namespace ClaudeCode3D.Parsers
             {
                 return new VisualizationEvent
                 {
-                    type = EventType.Error,
+                    type = VizEventType.Error,
                     timestamp = ts,
                     data = new EventData
                     {
@@ -151,7 +151,7 @@ namespace ClaudeCode3D.Parsers
 
             return new VisualizationEvent
             {
-                type = EventType.SessionEnd,
+                type = VizEventType.SessionEnd,
                 timestamp = ts,
                 data = new EventData
                 {
@@ -169,7 +169,7 @@ namespace ClaudeCode3D.Parsers
                 var meta = json["compact_metadata"];
                 return new VisualizationEvent
                 {
-                    type = EventType.ContextCompact,
+                    type = VizEventType.ContextCompact,
                     timestamp = ts,
                     data = new EventData
                     {
@@ -191,7 +191,7 @@ namespace ClaudeCode3D.Parsers
             {
                 return new VisualizationEvent
                 {
-                    type = EventType.ToolStart,
+                    type = VizEventType.ToolStart,
                     timestamp = ts,
                     data = new EventData
                     {

@@ -63,13 +63,13 @@ namespace ClaudeCode3D.Tools
         {
             switch (evt.type)
             {
-                case EventType.ToolStart:
+                case VizEventType.ToolStart:
                     HandleToolStart(evt);
                     break;
-                case EventType.ToolEnd:
+                case VizEventType.ToolEnd:
                     HandleToolEnd(evt);
                     break;
-                case EventType.ContextCompact:
+                case VizEventType.ContextCompact:
                     HandleCompact(evt);
                     break;
             }

@@ -32,11 +32,11 @@ namespace ClaudeCode3D.Agents
         {
             switch (evt.type)
             {
-                case EventType.AgentSpawn:
+                case VizEventType.AgentSpawn:
                     SpawnAgent(evt.agentId ?? MainAgentId, evt.agentType ?? "general-purpose", evt.data?.description);
                     break;
 
-                case EventType.AgentComplete:
+                case VizEventType.AgentComplete:
                     if (agents.TryGetValue(evt.agentId ?? MainAgentId, out var completedAgent))
                     {
                         completedAgent.StateMachine.TransitionTo(AgentState.Completed);
@@ -44,7 +44,7 @@ namespace ClaudeCode3D.Agents
                     }
                     break;
 
-                case EventType.AgentKill:
+                case VizEventType.AgentKill:
                     if (agents.TryGetValue(evt.agentId ?? MainAgentId, out var killedAgent))
                     {
                         killedAgent.StateMachine.TransitionTo(AgentState.Killed);
@@ -53,34 +53,34 @@ namespace ClaudeCode3D.Agents
                     }
                     break;
 
-                case EventType.ToolStart:
+                case VizEventType.ToolStart:
                     GetOrCreateAgent(evt.agentId).StateMachine.TransitionTo(AgentState.UsingTool);
                     break;
 
-                case EventType.ToolEnd:
+                case VizEventType.ToolEnd:
                     GetOrCreateAgent(evt.agentId).StateMachine.TransitionTo(AgentState.Working);
                     var agent = GetOrCreateAgent(evt.agentId);
                     agent.MoveToDesk();
                     break;
 
-                case EventType.LLMTurn:
+                case VizEventType.LLMTurn:
                     GetOrCreateAgent(evt.agentId).StateMachine.TransitionTo(AgentState.Working);
                     break;
 
-                case EventType.Error:
+                case VizEventType.Error:
                     GetOrCreateAgent(evt.agentId).StateMachine.TransitionTo(AgentState.Error);
                     break;
 
-                case EventType.ContextCompact:
+                case VizEventType.ContextCompact:
                     GetOrCreateAgent(evt.agentId).StateMachine.TransitionTo(AgentState.Compacting);
                     break;
 
-                case EventType.MessageSend:
+                case VizEventType.MessageSend:
                     if (agents.TryGetValue(evt.agentId ?? MainAgentId, out var msgAgent))
                         msgAgent.StateMachine.TransitionTo(AgentState.ReceivingTask);
                     break;
 
-                case EventType.SessionStart:
+                case VizEventType.SessionStart:
                     SpawnAgent(MainAgentId, "coordinator", "Main Session");
                     break;
             }

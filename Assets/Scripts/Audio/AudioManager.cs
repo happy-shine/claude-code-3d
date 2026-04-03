@@ -35,25 +35,25 @@ namespace ClaudeCode3D.Audio
         {
             switch (evt.type)
             {
-                case EventType.ToolStart:
+                case VizEventType.ToolStart:
                     PlayClip("tool_start");
                     break;
-                case EventType.ToolEnd:
+                case VizEventType.ToolEnd:
                     PlayClip("tool_end");
                     break;
-                case EventType.AgentSpawn:
+                case VizEventType.AgentSpawn:
                     PlayClip("construction");
                     break;
-                case EventType.Error:
+                case VizEventType.Error:
                     PlayClip("error");
                     break;
-                case EventType.AgentComplete:
+                case VizEventType.AgentComplete:
                     PlayClip("complete");
                     break;
-                case EventType.ContextCompact:
+                case VizEventType.ContextCompact:
                     PlayClip("shredder");
                     break;
-                case EventType.LLMTurn:
+                case VizEventType.LLMTurn:
                     PlayClip("typing");
                     break;
             }

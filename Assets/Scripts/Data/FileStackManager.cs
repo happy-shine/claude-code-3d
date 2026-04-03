@@ -30,7 +30,7 @@ namespace ClaudeCode3D.Data
 
             switch (evt.type)
             {
-                case EventType.ToolEnd:
+                case VizEventType.ToolEnd:
                     // File operation completed - add file to stack
                     if (evt.data?.toolResult != null)
                     {
@@ -38,12 +38,12 @@ namespace ClaudeCode3D.Data
                     }
                     break;
 
-                case EventType.LLMTurn:
+                case VizEventType.LLMTurn:
                     // Update context size visualization
                     UpdateContextSize(agentId, evt.data?.inputTokens ?? 0);
                     break;
 
-                case EventType.ContextCompact:
+                case VizEventType.ContextCompact:
                     // Shrink the file stack
                     ShrinkStack(agentId);
                     break;
