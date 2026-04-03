@@ -69,49 +69,31 @@ namespace ClaudeCode3D.Scene
             whiteboard.GetComponent<Renderer>().material = LowPolyMaterials.Colored(Color.white, 0.1f);
             whiteboard.transform.SetParent(meetingObj.transform);
 
-            // Meeting table
-            var meetingTable = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            // Meeting table (Kenney model)
+            var meetingTable = ModelLoader.InstantiateWithMaterial("table", new Vector3(0, 0, floorDepth / 2f - 8f), LowPolyMaterials.Wood, meetingObj.transform);
             meetingTable.name = "MeetingTable";
-            meetingTable.transform.position = new Vector3(0, 0.4f, floorDepth / 2f - 8f);
-            meetingTable.transform.localScale = new Vector3(8f, 0.8f, 3f);
-            meetingTable.GetComponent<Renderer>().material = LowPolyMaterials.Wood;
-            meetingTable.transform.SetParent(meetingObj.transform);
+            meetingTable.transform.localScale = new Vector3(4f, 3f, 3f);
 
             // Coordinator Desk (center)
             var coordObj = new GameObject("CoordinatorArea");
             coordObj.transform.position = new Vector3(0, 0, floorDepth / 4f);
             coordinatorDesk = coordObj.transform;
 
-            var coordDeskMesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            // Coordinator desk (Kenney corner desk model)
+            var coordDeskMesh = ModelLoader.InstantiateWithMaterial("deskCorner", new Vector3(0, 0, floorDepth / 4f), LowPolyMaterials.Wood, coordObj.transform);
             coordDeskMesh.name = "CoordinatorDesk";
-            coordDeskMesh.transform.position = new Vector3(0, 0.4f, floorDepth / 4f);
-            coordDeskMesh.transform.localScale = new Vector3(4f, 0.8f, 2f);
-            coordDeskMesh.GetComponent<Renderer>().material = LowPolyMaterials.Wood;
-            coordDeskMesh.transform.SetParent(coordObj.transform);
+            coordDeskMesh.transform.localScale = new Vector3(2.5f, 2.5f, 2.5f);
 
-            // Coordinator monitor
-            var coordMonitor = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            // Coordinator monitor (Kenney computer screen)
+            var coordMonitor = ModelLoader.InstantiateWithMaterial("computerScreen", new Vector3(0, 0.8f, floorDepth / 4f + 0.6f), LowPolyMaterials.Screen, coordObj.transform);
             coordMonitor.name = "CoordMonitor";
-            coordMonitor.transform.position = new Vector3(0, 1.5f, floorDepth / 4f + 0.8f);
-            coordMonitor.transform.localScale = new Vector3(2f, 1.2f, 1f);
-            coordMonitor.GetComponent<Renderer>().material = LowPolyMaterials.Screen;
-            coordMonitor.transform.SetParent(coordObj.transform);
+            coordMonitor.transform.localScale = new Vector3(2.5f, 2.5f, 2.5f);
 
-            // Coordinator desk chair
-            var coordChair = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            // Coordinator desk chair (Kenney model)
+            var coordChair = ModelLoader.InstantiateWithMaterial("chairDesk", new Vector3(0, 0, floorDepth / 4f - 1.5f), LowPolyMaterials.Fabric, coordObj.transform);
             coordChair.name = "CoordinatorChair";
-            coordChair.transform.position = new Vector3(0, 0.25f, floorDepth / 4f - 1.5f);
-            coordChair.transform.localScale = new Vector3(0.8f, 0.5f, 0.8f);
-            coordChair.GetComponent<Renderer>().material = LowPolyMaterials.Fabric;
-            coordChair.transform.SetParent(coordObj.transform);
-
-            // Coordinator chair backrest
-            var coordBackrest = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            coordBackrest.name = "CoordinatorChairBack";
-            coordBackrest.transform.position = new Vector3(0, 0.6f, floorDepth / 4f - 1.9f);
-            coordBackrest.transform.localScale = new Vector3(0.8f, 0.7f, 0.1f);
-            coordBackrest.GetComponent<Renderer>().material = LowPolyMaterials.Fabric;
-            coordBackrest.transform.SetParent(coordObj.transform);
+            coordChair.transform.localScale = new Vector3(2.5f, 2.5f, 2.5f);
+            coordChair.transform.rotation = Quaternion.Euler(0, 180, 0);
 
             // Inbox on coordinator desk
             var inbox = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -169,21 +151,35 @@ namespace ClaudeCode3D.Scene
             breakObj.transform.position = new Vector3(-floorWidth / 3f, 0, -floorDepth / 2f + 5f);
             breakRoom = breakObj.transform;
 
-            // Coffee machine
-            var coffee = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            // Coffee machine (using cabinetTelevision as placeholder)
+            var coffee = ModelLoader.InstantiateWithMaterial("cabinetTelevision", breakObj.transform.position + new Vector3(0, 0, 0), LowPolyMaterials.Metal, breakObj.transform);
             coffee.name = "CoffeeMachine";
-            coffee.transform.position = breakObj.transform.position + new Vector3(0, 0.6f, 0);
-            coffee.transform.localScale = new Vector3(0.6f, 1.2f, 0.5f);
-            coffee.GetComponent<Renderer>().material = LowPolyMaterials.Metal;
-            coffee.transform.SetParent(breakObj.transform);
+            coffee.transform.localScale = new Vector3(2f, 2f, 2f);
 
-            // Sofa
-            var sofa = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            // Sofa (Kenney lounge sofa model)
+            var sofa = ModelLoader.InstantiateWithMaterial("loungeSofa", breakObj.transform.position + new Vector3(3f, 0, 0), LowPolyMaterials.Fabric, breakObj.transform);
             sofa.name = "Sofa";
-            sofa.transform.position = breakObj.transform.position + new Vector3(3f, 0.3f, 0);
-            sofa.transform.localScale = new Vector3(3f, 0.6f, 1.2f);
-            sofa.GetComponent<Renderer>().material = LowPolyMaterials.Fabric;
-            sofa.transform.SetParent(breakObj.transform);
+            sofa.transform.localScale = new Vector3(2f, 2f, 2f);
+
+            // Coffee table next to sofa
+            var coffeeTable = ModelLoader.InstantiateWithMaterial("tableCoffee", breakObj.transform.position + new Vector3(3f, 0, 1.5f), LowPolyMaterials.Wood, breakObj.transform);
+            coffeeTable.name = "CoffeeTable";
+            coffeeTable.transform.localScale = new Vector3(2f, 2f, 2f);
+
+            // Bookcase decoration near break room wall
+            var bookcase = ModelLoader.InstantiateWithMaterial("bookcaseOpen", breakObj.transform.position + new Vector3(-3f, 0, 0), LowPolyMaterials.Wood, breakObj.transform);
+            bookcase.name = "Bookcase";
+            bookcase.transform.localScale = new Vector3(2f, 2f, 2f);
+
+            // Books on the coffee table
+            var booksDecor = ModelLoader.InstantiateWithMaterial("books", breakObj.transform.position + new Vector3(3f, 0.5f, 1.5f), LowPolyMaterials.Colored(new Color(0.6f, 0.2f, 0.2f)), breakObj.transform);
+            booksDecor.name = "Books";
+            booksDecor.transform.localScale = new Vector3(2f, 2f, 2f);
+
+            // Floor lamp in break room
+            var lamp = ModelLoader.InstantiateWithMaterial("lampSquareFloor", breakObj.transform.position + new Vector3(5.5f, 0, 0), LowPolyMaterials.Metal, breakObj.transform);
+            lamp.name = "FloorLamp";
+            lamp.transform.localScale = new Vector3(2f, 2f, 2f);
 
             // Entrance
             var entrance = new GameObject("Entrance");

@@ -33,58 +33,31 @@ namespace ClaudeCode3D.Scene
             var deskObj = new GameObject($"Desk_{agentId}");
             deskObj.transform.position = pos;
 
-            // Desk surface
-            var surface = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            surface.name = "Surface";
-            surface.transform.position = pos + new Vector3(0, 0.4f, 0);
-            surface.transform.localScale = new Vector3(3f, 0.1f, 1.5f);
-            surface.GetComponent<Renderer>().material = LowPolyMaterials.Wood;
-            surface.transform.SetParent(deskObj.transform);
+            // Desk (Kenney model includes surface + legs)
+            var desk = ModelLoader.InstantiateWithMaterial("desk", pos, LowPolyMaterials.Wood, deskObj.transform);
+            desk.name = "Surface";
+            desk.transform.localScale = new Vector3(2f, 2f, 2f);
 
-            // Desk legs
-            for (int i = 0; i < 4; i++)
-            {
-                var leg = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                leg.name = $"Leg_{i}";
-                float lx = (i % 2 == 0 ? -1.3f : 1.3f);
-                float lz = (i < 2 ? -0.6f : 0.6f);
-                leg.transform.position = pos + new Vector3(lx, 0.2f, lz);
-                leg.transform.localScale = new Vector3(0.1f, 0.4f, 0.1f);
-                leg.GetComponent<Renderer>().material = LowPolyMaterials.Metal;
-                leg.transform.SetParent(deskObj.transform);
-            }
-
-            // Chair seat
-            var chair = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            // Chair (Kenney desk chair model)
+            var chair = ModelLoader.InstantiateWithMaterial("chairDesk", pos + new Vector3(0, 0, -1.2f), LowPolyMaterials.Fabric, deskObj.transform);
             chair.name = "Chair";
-            chair.transform.position = pos + new Vector3(0, 0.25f, -1.2f);
-            chair.transform.localScale = new Vector3(0.8f, 0.5f, 0.8f);
-            chair.GetComponent<Renderer>().material = LowPolyMaterials.Fabric;
-            chair.transform.SetParent(deskObj.transform);
+            chair.transform.localScale = new Vector3(2f, 2f, 2f);
+            chair.transform.rotation = Quaternion.Euler(0, 180, 0);
 
-            // Monitor stand (thin metal cylinder between desk and monitor)
-            var monitorStand = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            monitorStand.name = "MonitorStand";
-            monitorStand.transform.position = pos + new Vector3(0, 0.65f, 0.5f);
-            monitorStand.transform.localScale = new Vector3(0.08f, 0.2f, 0.08f);
-            monitorStand.GetComponent<Renderer>().material = LowPolyMaterials.Metal;
-            monitorStand.transform.SetParent(deskObj.transform);
-
-            // Monitor
-            var monitor = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            // Monitor (Kenney computer screen model)
+            var monitor = ModelLoader.InstantiateWithMaterial("computerScreen", pos + new Vector3(0, 0.8f, 0.4f), LowPolyMaterials.Screen, deskObj.transform);
             monitor.name = "Monitor";
-            monitor.transform.position = pos + new Vector3(0, 1.1f, 0.5f);
-            monitor.transform.localScale = new Vector3(1.5f, 0.9f, 1f);
-            monitor.GetComponent<Renderer>().material = LowPolyMaterials.Screen;
-            monitor.transform.SetParent(deskObj.transform);
+            monitor.transform.localScale = new Vector3(2f, 2f, 2f);
 
-            // Keyboard (thin flat cube, dark)
-            var keyboard = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            // Keyboard (Kenney model)
+            var keyboard = ModelLoader.InstantiateWithMaterial("computerKeyboard", pos + new Vector3(0, 0.8f, 0.0f), LowPolyMaterials.Colored(new Color(0.12f, 0.12f, 0.12f), 0.5f), deskObj.transform);
             keyboard.name = "Keyboard";
-            keyboard.transform.position = pos + new Vector3(0, 0.46f, 0.0f);
-            keyboard.transform.localScale = new Vector3(0.8f, 0.02f, 0.3f);
-            keyboard.GetComponent<Renderer>().material = LowPolyMaterials.Colored(new Color(0.12f, 0.12f, 0.12f), 0.5f);
-            keyboard.transform.SetParent(deskObj.transform);
+            keyboard.transform.localScale = new Vector3(2f, 2f, 2f);
+
+            // Mouse (Kenney model)
+            var mouse = ModelLoader.InstantiateWithMaterial("computerMouse", pos + new Vector3(0.6f, 0.8f, 0.0f), LowPolyMaterials.Colored(new Color(0.12f, 0.12f, 0.12f), 0.5f), deskObj.transform);
+            mouse.name = "Mouse";
+            mouse.transform.localScale = new Vector3(2f, 2f, 2f);
 
             // Construction animation: scale from 0
             deskObj.transform.localScale = Vector3.zero;
