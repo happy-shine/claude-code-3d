@@ -50,8 +50,8 @@ namespace ClaudeCode3D.Core
             try
             {
                 var json = JObject.Parse(jsonLine);
-                var evt = ClaudeCodeMapper.MapToEvent(json);
-                if (evt != null)
+                var events = ClaudeCodeMapper.MapToEvents(json);
+                foreach (var evt in events)
                     pendingEvents.Enqueue(evt);
             }
             catch (Exception e)

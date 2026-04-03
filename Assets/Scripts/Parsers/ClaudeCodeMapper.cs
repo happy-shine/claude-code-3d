@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using ClaudeCode3D.Core;
 
@@ -5,8 +6,13 @@ namespace ClaudeCode3D.Parsers
 {
     public static class ClaudeCodeMapper
     {
-        public static VisualizationEvent MapToEvent(JObject json)
+        /// <summary>
+        /// Maps a single JSONL line to zero or more VisualizationEvents.
+        /// A single JSONL line may produce multiple events (e.g., tool_use + LLMTurn).
+        /// </summary>
+        public static List<VisualizationEvent> MapToEvents(JObject json)
         {
+            var events = new List<VisualizationEvent>();
             string type = json["type"]?.ToString();
             string timestamp = json["timestamp"]?.ToString()
                 ?? System.DateTime.UtcNow.ToString("o");
@@ -14,38 +20,59 @@ namespace ClaudeCode3D.Parsers
             switch (type)
             {
                 case "assistant":
-                    return MapAssistantMessage(json, timestamp);
+                    MapAssistantMessage(json, timestamp, events);
+                    break;
                 case "user":
-                    return MapUserMessage(json, timestamp);
+                    MapUserMessage(json, timestamp, events);
+                    break;
                 case "result":
-                    return MapResultMessage(json, timestamp);
+                    MapResultMessage(json, timestamp, events);
+                    break;
                 case "system":
-                    return MapSystemMessage(json, timestamp);
+                    MapSystemMessage(json, timestamp, events);
+                    break;
                 case "progress":
-                    return MapProgressMessage(json, timestamp);
-                default:
-                    return null;
+                    MapProgressMessage(json, timestamp, events);
+                    break;
+                // Skip file-history-snapshot, summary, and any other unknown types
             }
+
+            return events;
         }
 
-        static VisualizationEvent MapAssistantMessage(JObject json, string ts)
+        /// <summary>
+        /// Legacy single-event API for backward compatibility.
+        /// Returns the first event or null.
+        /// </summary>
+        public static VisualizationEvent MapToEvent(JObject json)
+        {
+            var events = MapToEvents(json);
+            return events.Count > 0 ? events[0] : null;
+        }
+
+        static void MapAssistantMessage(JObject json, string ts, List<VisualizationEvent> events)
         {
             var message = json["message"];
-            if (message == null) return null;
+            if (message == null) return;
 
             var content = message["content"] as JArray;
             if (content != null)
             {
                 foreach (var block in content)
                 {
-                    if (block["type"]?.ToString() == "tool_use")
+                    // Skip non-object entries (shouldn't happen in assistant, but be safe)
+                    if (block.Type != JTokenType.Object) continue;
+
+                    string blockType = block["type"]?.ToString();
+
+                    if (blockType == "tool_use")
                     {
                         string toolName = block["name"]?.ToString();
 
                         if (toolName == "Agent" || toolName == "dispatch_agent")
                         {
                             var input = block["input"];
-                            return new VisualizationEvent
+                            events.Add(new VisualizationEvent
                             {
                                 type = VizEventType.AgentSpawn,
                                 timestamp = ts,
@@ -56,12 +83,13 @@ namespace ClaudeCode3D.Parsers
                                     prompt = input?["prompt"]?.ToString(),
                                     description = input?["description"]?.ToString()
                                 }
-                            };
+                            });
+                            continue;
                         }
 
                         if (toolName == "SendMessage")
                         {
-                            return new VisualizationEvent
+                            events.Add(new VisualizationEvent
                             {
                                 type = VizEventType.MessageSend,
                                 timestamp = ts,
@@ -70,10 +98,11 @@ namespace ClaudeCode3D.Parsers
                                 {
                                     messageContent = block["input"]?["message"]?.ToString()
                                 }
-                            };
+                            });
+                            continue;
                         }
 
-                        return new VisualizationEvent
+                        events.Add(new VisualizationEvent
                         {
                             type = VizEventType.ToolStart,
                             timestamp = ts,
@@ -83,61 +112,100 @@ namespace ClaudeCode3D.Parsers
                                 toolUseId = block["id"]?.ToString(),
                                 toolInput = block["input"]?.ToString()
                             }
-                        };
+                        });
                     }
+                    // Skip "thinking", "text", and other block types
                 }
             }
 
+            // Always emit an LLMTurn event if usage data is present,
+            // regardless of whether tool_use blocks were found.
             var usage = message["usage"];
             if (usage != null)
             {
-                return new VisualizationEvent
+                int inputTokens = usage["input_tokens"]?.Value<int>() ?? 0;
+                int outputTokens = usage["output_tokens"]?.Value<int>() ?? 0;
+                int cacheCreation = usage["cache_creation_input_tokens"]?.Value<int>() ?? 0;
+                int cacheRead = usage["cache_read_input_tokens"]?.Value<int>() ?? 0;
+
+                events.Add(new VisualizationEvent
                 {
                     type = VizEventType.LLMTurn,
                     timestamp = ts,
                     data = new EventData
                     {
-                        inputTokens = usage["input_tokens"]?.Value<int>() ?? 0,
-                        outputTokens = usage["output_tokens"]?.Value<int>() ?? 0
+                        inputTokens = inputTokens + cacheCreation + cacheRead,
+                        outputTokens = outputTokens
                     }
-                };
+                });
             }
-
-            return null;
         }
 
-        static VisualizationEvent MapUserMessage(JObject json, string ts)
+        static void MapUserMessage(JObject json, string ts, List<VisualizationEvent> events)
         {
             var message = json["message"];
-            var content = message?["content"] as JArray;
-            if (content != null)
+            if (message == null) return;
+
+            var contentToken = message["content"];
+            if (contentToken == null) return;
+
+            // content can be a plain string (user typed text) or an array
+            if (contentToken.Type == JTokenType.String)
             {
-                foreach (var block in content)
+                // Plain text user message - skip for now (no viz event needed)
+                return;
+            }
+
+            var content = contentToken as JArray;
+            if (content == null) return;
+
+            foreach (var block in content)
+            {
+                // Content array items can be strings (individual chars from streaming)
+                // or objects (tool_result, tool_reference, etc.)
+                if (block.Type == JTokenType.String)
+                    continue;
+
+                if (block.Type != JTokenType.Object)
+                    continue;
+
+                if (block["type"]?.ToString() == "tool_result")
                 {
-                    if (block["type"]?.ToString() == "tool_result")
+                    // Extract the tool result content - can be a string or nested array
+                    string resultContent = null;
+                    var toolContent = block["content"];
+                    if (toolContent != null)
                     {
-                        return new VisualizationEvent
-                        {
-                            type = VizEventType.ToolEnd,
-                            timestamp = ts,
-                            data = new EventData
-                            {
-                                toolUseId = block["tool_use_id"]?.ToString(),
-                                toolResult = block["content"]?.ToString()
-                            }
-                        };
+                        if (toolContent.Type == JTokenType.String)
+                            resultContent = toolContent.ToString();
+                        else
+                            resultContent = toolContent.ToString(Newtonsoft.Json.Formatting.None);
                     }
+
+                    bool isError = block["is_error"]?.Value<bool>() ?? false;
+
+                    events.Add(new VisualizationEvent
+                    {
+                        type = VizEventType.ToolEnd,
+                        timestamp = ts,
+                        data = new EventData
+                        {
+                            toolUseId = block["tool_use_id"]?.ToString(),
+                            toolResult = resultContent,
+                            errorType = isError ? "tool_error" : null,
+                            errorMessage = isError ? resultContent : null
+                        }
+                    });
                 }
             }
-            return null;
         }
 
-        static VisualizationEvent MapResultMessage(JObject json, string ts)
+        static void MapResultMessage(JObject json, string ts, List<VisualizationEvent> events)
         {
             string subtype = json["subtype"]?.ToString();
             if (subtype != null && subtype.StartsWith("error"))
             {
-                return new VisualizationEvent
+                events.Add(new VisualizationEvent
                 {
                     type = VizEventType.Error,
                     timestamp = ts,
@@ -146,10 +214,11 @@ namespace ClaudeCode3D.Parsers
                         errorType = subtype,
                         errorMessage = json["error"]?.ToString()
                     }
-                };
+                });
+                return;
             }
 
-            return new VisualizationEvent
+            events.Add(new VisualizationEvent
             {
                 type = VizEventType.SessionEnd,
                 timestamp = ts,
@@ -157,17 +226,17 @@ namespace ClaudeCode3D.Parsers
                 {
                     turnNumber = json["num_turns"]?.Value<int>() ?? 0
                 }
-            };
+            });
         }
 
-        static VisualizationEvent MapSystemMessage(JObject json, string ts)
+        static void MapSystemMessage(JObject json, string ts, List<VisualizationEvent> events)
         {
             string subtype = json["subtype"]?.ToString();
 
             if (subtype == "compact_boundary")
             {
                 var meta = json["compact_metadata"];
-                return new VisualizationEvent
+                events.Add(new VisualizationEvent
                 {
                     type = VizEventType.ContextCompact,
                     timestamp = ts,
@@ -176,20 +245,18 @@ namespace ClaudeCode3D.Parsers
                         compactTrigger = meta?["trigger"]?.ToString(),
                         preTokens = meta?["pre_tokens"]?.Value<int>() ?? 0
                     }
-                };
+                });
             }
-
-            return null;
         }
 
-        static VisualizationEvent MapProgressMessage(JObject json, string ts)
+        static void MapProgressMessage(JObject json, string ts, List<VisualizationEvent> events)
         {
             var progressData = json["data"];
             string progressType = progressData?["type"]?.ToString();
 
             if (progressType == "tool_progress")
             {
-                return new VisualizationEvent
+                events.Add(new VisualizationEvent
                 {
                     type = VizEventType.ToolStart,
                     timestamp = ts,
@@ -199,10 +266,8 @@ namespace ClaudeCode3D.Parsers
                         toolUseId = progressData?["tool_use_id"]?.ToString(),
                         elapsedSeconds = progressData?["elapsed_time_seconds"]?.Value<float>() ?? 0
                     }
-                };
+                });
             }
-
-            return null;
         }
     }
 }

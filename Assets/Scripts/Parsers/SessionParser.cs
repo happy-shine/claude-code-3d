@@ -17,9 +17,8 @@ namespace ClaudeCode3D.Parsers
                 try
                 {
                     var json = JObject.Parse(line);
-                    var mapped = ClaudeCodeMapper.MapToEvent(json);
-                    if (mapped != null)
-                        events.Add(mapped);
+                    var mapped = ClaudeCodeMapper.MapToEvents(json);
+                    events.AddRange(mapped);
                 }
                 catch { }
             }
@@ -37,9 +36,9 @@ namespace ClaudeCode3D.Parsers
             if (!Directory.Exists(basePath)) return sessions;
 
             foreach (var projectDir in Directory.GetDirectories(basePath))
-            foreach (var sessionDir in Directory.GetDirectories(projectDir))
             {
-                var jsonlFiles = Directory.GetFiles(sessionDir, "*.jsonl");
+                // Session JSONL files live directly in the project directory
+                var jsonlFiles = Directory.GetFiles(projectDir, "*.jsonl");
                 foreach (var f in jsonlFiles)
                 {
                     var info = new FileInfo(f);
@@ -47,7 +46,7 @@ namespace ClaudeCode3D.Parsers
                     {
                         filePath = f,
                         projectName = Path.GetFileName(projectDir),
-                        sessionId = Path.GetFileName(sessionDir),
+                        sessionId = Path.GetFileNameWithoutExtension(f),
                         lastModified = info.LastWriteTime,
                         sizeBytes = info.Length
                     });
