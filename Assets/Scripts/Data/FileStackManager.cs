@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Newtonsoft.Json.Linq;
 using ClaudeCode3D.Core;
 
 namespace ClaudeCode3D.Data
@@ -10,6 +11,7 @@ namespace ClaudeCode3D.Data
 
         readonly Dictionary<string, FileStack> stacks = new();
         readonly Dictionary<string, string> toolUseIdToName = new();
+        readonly Dictionary<string, string> toolUseIdToInput = new();
         EventBridge eventBridge;
 
         void Awake()
@@ -32,10 +34,12 @@ namespace ClaudeCode3D.Data
             switch (evt.type)
             {
                 case VizEventType.ToolStart:
-                    // Track toolUseId -> toolName so we can resolve on ToolEnd
+                    // Track toolUseId -> toolName and toolInput so we can resolve on ToolEnd
                     if (evt.data?.toolUseId != null && evt.data.toolName != null)
                     {
                         toolUseIdToName[evt.data.toolUseId] = evt.data.toolName;
+                        if (evt.data.toolInput != null)
+                            toolUseIdToInput[evt.data.toolUseId] = evt.data.toolInput;
                         Debug.Log($"[FileStackManager] ToolStart: {evt.data.toolName} (id={evt.data.toolUseId}) agent={agentId}");
                     }
                     break;
@@ -43,10 +47,13 @@ namespace ClaudeCode3D.Data
                 case VizEventType.ToolEnd:
                     // Resolve tool name from tracked ToolStart events
                     string toolName = evt.data?.toolName;
+                    string toolInput = null;
                     if (string.IsNullOrEmpty(toolName) && evt.data?.toolUseId != null)
                     {
                         toolUseIdToName.TryGetValue(evt.data.toolUseId, out toolName);
+                        toolUseIdToInput.TryGetValue(evt.data.toolUseId, out toolInput);
                         toolUseIdToName.Remove(evt.data.toolUseId);
+                        toolUseIdToInput.Remove(evt.data.toolUseId);
                     }
                     toolName ??= "file";
 
@@ -55,7 +62,14 @@ namespace ClaudeCode3D.Data
                     // File operation completed - add file to stack
                     if (evt.data?.toolResult != null)
                     {
-                        AddFile(agentId, toolName, evt.data.filePath);
+                        string content = BuildContent(toolName, toolInput, evt.data.toolResult);
+                        string filePath = evt.data.filePath;
+                        // Try to extract filePath from toolInput if not present in event data
+                        if (string.IsNullOrEmpty(filePath) && !string.IsNullOrEmpty(toolInput))
+                        {
+                            filePath = TryExtractFilePath(toolInput);
+                        }
+                        AddFile(agentId, toolName, filePath, content);
                     }
                     break;
 
@@ -71,18 +85,65 @@ namespace ClaudeCode3D.Data
             }
         }
 
-        void AddFile(string agentId, string toolName, string filePath)
+        void AddFile(string agentId, string toolName, string filePath, string content = null)
         {
             Debug.Log($"[FileStackManager] AddFile: agent={agentId} tool={toolName} path={filePath}");
             var stack = GetOrCreateStack(agentId);
             if (stack != null)
             {
-                stack.AddFile(toolName, filePath);
+                stack.AddFile(toolName, filePath, content);
                 Debug.Log($"[FileStackManager] File added to stack for {agentId}");
             }
             else
             {
                 Debug.LogWarning($"[FileStackManager] Could not get/create stack for agent={agentId} (desk not found)");
+            }
+        }
+
+        string BuildContent(string toolName, string toolInput, string toolResult)
+        {
+            // For Edit tools, format as git diff
+            if (toolName == "Edit" && !string.IsNullOrEmpty(toolInput))
+            {
+                try
+                {
+                    var inputObj = JObject.Parse(toolInput);
+                    string oldStr = inputObj["old_string"]?.ToString();
+                    string newStr = inputObj["new_string"]?.ToString();
+                    if (oldStr != null && newStr != null)
+                    {
+                        var sb = new System.Text.StringBuilder();
+                        sb.AppendLine("--- old");
+                        sb.AppendLine("+++ new");
+                        foreach (var line in oldStr.Split('\n'))
+                            sb.AppendLine("- " + line);
+                        foreach (var line in newStr.Split('\n'))
+                            sb.AppendLine("+ " + line);
+                        return sb.ToString();
+                    }
+                }
+                catch
+                {
+                    // Fall through to default
+                }
+            }
+
+            // For all other tools, use the raw tool result (truncated if huge)
+            if (toolResult != null && toolResult.Length > 4000)
+                return toolResult.Substring(0, 4000) + "\n... (truncated)";
+            return toolResult;
+        }
+
+        string TryExtractFilePath(string toolInput)
+        {
+            try
+            {
+                var obj = JObject.Parse(toolInput);
+                return obj["file_path"]?.ToString();
+            }
+            catch
+            {
+                return null;
             }
         }
 
@@ -129,7 +190,7 @@ namespace ClaudeCode3D.Data
         int maxContextTokens = 200000; // 200k context window
         float currentContextRatio = 0;
 
-        public void AddFile(string toolName, string filePath)
+        public void AddFile(string toolName, string filePath, string content = null)
         {
             if (transform == null) return;
 
@@ -150,6 +211,12 @@ namespace ClaudeCode3D.Data
 
             var mat = MaterialFactory.Create(color);
             file.GetComponent<Renderer>().material = mat;
+
+            // Attach file info for click-to-preview
+            var info = file.AddComponent<FileInfoComponent>();
+            info.toolName = toolName;
+            info.filePath = filePath;
+            info.content = content;
 
             files.Add(file);
 

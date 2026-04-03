@@ -1,5 +1,6 @@
 using UnityEngine;
 using ClaudeCode3D.Agents;
+using ClaudeCode3D.Data;
 using ClaudeCode3D.Scene;
 
 namespace ClaudeCode3D.Interaction
@@ -63,9 +64,16 @@ namespace ClaudeCode3D.Interaction
                     return;
                 }
 
+                // Check for file click
+                var fileInfo = hit.transform.GetComponent<FileInfoComponent>();
+                if (fileInfo != null)
+                {
+                    UI.UIOverlay.Instance?.ShowFilePreview(fileInfo);
+                    return;
+                }
+
                 // Check for desk click
                 var desk = hit.transform.GetComponentInParent<DeskInfo>();
-                // File stack click handled by UIOverlay
             }
         }
 

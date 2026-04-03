@@ -14,9 +14,19 @@ namespace ClaudeCode3D.UI
         Rect detailPanelRect;
         Vector2 detailScroll;
 
+        // File preview state
+        bool showFilePreview;
+        string filePreviewTitle;
+        string filePreviewContent;
+        Rect filePreviewRect;
+        Vector2 filePreviewScroll;
+
         // Head bubble
         GUIStyle bubbleStyle;
         GUIStyle labelStyle;
+        GUIStyle diffAddStyle;
+        GUIStyle diffRemoveStyle;
+        GUIStyle monoStyle;
 
         void Awake()
         {
@@ -27,6 +37,7 @@ namespace ClaudeCode3D.UI
         void Start()
         {
             detailPanelRect = new Rect(Screen.width - 350, 10, 340, 500);
+            filePreviewRect = new Rect(Screen.width / 2 - 250, Screen.height / 2 - 200, 500, 400);
         }
 
         void OnGUI()
@@ -35,6 +46,8 @@ namespace ClaudeCode3D.UI
             DrawHeadBubbles();
             if (showDetailPanel && detailAgent != null)
                 DrawDetailPanel();
+            if (showFilePreview)
+                DrawFilePreview();
             DrawModeIndicator();
         }
 
@@ -56,6 +69,21 @@ namespace ClaudeCode3D.UI
                 wordWrap = true
             };
             labelStyle.normal.textColor = Color.white;
+
+            monoStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 12,
+                wordWrap = false,
+                richText = true,
+                font = Font.CreateDynamicFontFromOSFont("Courier New", 12)
+            };
+            monoStyle.normal.textColor = Color.white;
+
+            diffAddStyle = new GUIStyle(monoStyle);
+            diffAddStyle.normal.textColor = new Color(0.4f, 0.9f, 0.4f);
+
+            diffRemoveStyle = new GUIStyle(monoStyle);
+            diffRemoveStyle.normal.textColor = new Color(0.9f, 0.4f, 0.4f);
         }
 
         void DrawHeadBubbles()
@@ -149,6 +177,44 @@ namespace ClaudeCode3D.UI
         public void HideDetailPanel()
         {
             showDetailPanel = false;
+        }
+
+        public void ShowFilePreview(FileInfoComponent fileInfo)
+        {
+            filePreviewTitle = $"[{fileInfo.toolName}] {fileInfo.filePath ?? "unknown"}";
+            filePreviewContent = fileInfo.content ?? "(no content)";
+            showFilePreview = true;
+            filePreviewScroll = Vector2.zero;
+        }
+
+        void DrawFilePreview()
+        {
+            filePreviewRect = GUI.Window(1, filePreviewRect, DrawFilePreviewWindow, filePreviewTitle);
+        }
+
+        void DrawFilePreviewWindow(int id)
+        {
+            filePreviewScroll = GUILayout.BeginScrollView(filePreviewScroll);
+
+            string[] lines = filePreviewContent.Split('\n');
+            foreach (string line in lines)
+            {
+                if (line.StartsWith("- "))
+                    GUILayout.Label(line, diffRemoveStyle);
+                else if (line.StartsWith("+ "))
+                    GUILayout.Label(line, diffAddStyle);
+                else if (line.StartsWith("---") || line.StartsWith("+++"))
+                    GUILayout.Label(line, labelStyle);
+                else
+                    GUILayout.Label(line, monoStyle);
+            }
+
+            GUILayout.EndScrollView();
+
+            if (GUILayout.Button("Close"))
+                showFilePreview = false;
+
+            GUI.DragWindow();
         }
     }
 }
