@@ -116,10 +116,7 @@ namespace ClaudeCode3D.Data
                 _ => new Color(0.8f, 0.8f, 0.8f)
             };
 
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var mat = new Material(shader);
-            mat.SetColor("_BaseColor", color);
-            mat.color = color;
+            var mat = MaterialFactory.Create(color);
             file.GetComponent<Renderer>().material = mat;
 
             files.Add(file);
@@ -156,10 +153,7 @@ namespace ClaudeCode3D.Data
                 summary.transform.localPosition = Vector3.zero;
                 summary.transform.localScale = new Vector3(0.5f, 0.06f, 0.35f);
 
-                var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-                var mat = new Material(shader);
-                mat.SetColor("_BaseColor", new Color(1f, 1f, 0.5f));
-                mat.color = new Color(1f, 1f, 0.5f);
+                var mat = MaterialFactory.Create(new Color(1f, 1f, 0.5f));
                 summary.GetComponent<Renderer>().material = mat;
                 files.Add(summary);
             }

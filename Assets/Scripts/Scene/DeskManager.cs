@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using ClaudeCode3D.Core;
 
 namespace ClaudeCode3D.Scene
 {
@@ -37,7 +38,7 @@ namespace ClaudeCode3D.Scene
             surface.name = "Surface";
             surface.transform.position = pos + new Vector3(0, 0.4f, 0);
             surface.transform.localScale = new Vector3(3f, 0.1f, 1.5f);
-            surface.GetComponent<Renderer>().material = CreateMat(new Color(0.55f, 0.4f, 0.25f));
+            surface.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.55f, 0.4f, 0.25f));
             surface.transform.SetParent(deskObj.transform);
 
             // Desk legs
@@ -49,7 +50,7 @@ namespace ClaudeCode3D.Scene
                 float lz = (i < 2 ? -0.6f : 0.6f);
                 leg.transform.position = pos + new Vector3(lx, 0.2f, lz);
                 leg.transform.localScale = new Vector3(0.1f, 0.4f, 0.1f);
-                leg.GetComponent<Renderer>().material = CreateMat(new Color(0.3f, 0.3f, 0.3f));
+                leg.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.3f, 0.3f, 0.3f));
                 leg.transform.SetParent(deskObj.transform);
             }
 
@@ -58,7 +59,7 @@ namespace ClaudeCode3D.Scene
             chair.name = "Chair";
             chair.transform.position = pos + new Vector3(0, 0.25f, -1.2f);
             chair.transform.localScale = new Vector3(0.8f, 0.5f, 0.8f);
-            chair.GetComponent<Renderer>().material = CreateMat(new Color(0.2f, 0.2f, 0.2f));
+            chair.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.2f, 0.2f, 0.2f));
             chair.transform.SetParent(deskObj.transform);
 
             // Monitor
@@ -66,7 +67,7 @@ namespace ClaudeCode3D.Scene
             monitor.name = "Monitor";
             monitor.transform.position = pos + new Vector3(0, 1.1f, 0.5f);
             monitor.transform.localScale = new Vector3(1.5f, 0.9f, 1f);
-            monitor.GetComponent<Renderer>().material = CreateMat(new Color(0.1f, 0.1f, 0.15f));
+            monitor.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.1f, 0.1f, 0.15f));
             monitor.transform.SetParent(deskObj.transform);
 
             // Construction animation: scale from 0
@@ -97,7 +98,7 @@ namespace ClaudeCode3D.Scene
             // Turn all renderers gray
             foreach (var r in info.deskTransform.GetComponentsInChildren<Renderer>())
             {
-                var grayMat = CreateMat(new Color(0.5f, 0.5f, 0.5f, 0.6f));
+                var grayMat = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.5f, 0.5f, 0.5f, 0.6f));
                 r.material = grayMat;
             }
 
@@ -131,15 +132,6 @@ namespace ClaudeCode3D.Scene
             t.localScale = Vector3.one;
         }
 
-        static Material CreateMat(Color color)
-        {
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) shader = Shader.Find("Standard");
-            var mat = new Material(shader);
-            mat.SetColor("_BaseColor", color);
-            mat.color = color;
-            return mat;
-        }
     }
 
     public class DeskInfo

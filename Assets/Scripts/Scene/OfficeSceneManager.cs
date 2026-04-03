@@ -1,4 +1,5 @@
 using UnityEngine;
+using ClaudeCode3D.Core;
 
 namespace ClaudeCode3D.Scene
 {
@@ -30,16 +31,6 @@ namespace ClaudeCode3D.Scene
             GenerateOffice();
         }
 
-        static Material CreateMat(Color color)
-        {
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) shader = Shader.Find("Standard");
-            var mat = new Material(shader);
-            mat.SetColor("_BaseColor", color);
-            mat.color = color;
-            return mat;
-        }
-
         void GenerateOffice()
         {
             // Floor
@@ -47,7 +38,7 @@ namespace ClaudeCode3D.Scene
             floor.name = "Floor";
             floor.transform.position = Vector3.zero;
             floor.transform.localScale = new Vector3(floorWidth / 10f, 1, floorDepth / 10f);
-            floor.GetComponent<Renderer>().material = CreateMat(new Color(0.85f, 0.82f, 0.78f)); // light wood
+            floor.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.85f, 0.82f, 0.78f)); // light wood
 
             // Walls (back, left, right)
             CreateWall("BackWall", new Vector3(0, wallHeight / 2f, floorDepth / 2f),
@@ -67,7 +58,7 @@ namespace ClaudeCode3D.Scene
             screen.name = "BigScreen";
             screen.transform.position = new Vector3(0, 3f, floorDepth / 2f - 0.5f);
             screen.transform.localScale = new Vector3(10f, 5.6f, 1f);
-            screen.GetComponent<Renderer>().material = CreateMat(new Color(0.1f, 0.1f, 0.15f));
+            screen.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.1f, 0.1f, 0.15f));
             screen.transform.SetParent(meetingObj.transform);
 
             // Whiteboard (scratchpad)
@@ -75,7 +66,7 @@ namespace ClaudeCode3D.Scene
             whiteboard.name = "Whiteboard";
             whiteboard.transform.position = new Vector3(12f, 3f, floorDepth / 2f - 0.5f);
             whiteboard.transform.localScale = new Vector3(6f, 4f, 1f);
-            whiteboard.GetComponent<Renderer>().material = CreateMat(Color.white);
+            whiteboard.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(Color.white);
             whiteboard.transform.SetParent(meetingObj.transform);
 
             // Meeting table
@@ -83,7 +74,7 @@ namespace ClaudeCode3D.Scene
             meetingTable.name = "MeetingTable";
             meetingTable.transform.position = new Vector3(0, 0.4f, floorDepth / 2f - 8f);
             meetingTable.transform.localScale = new Vector3(8f, 0.8f, 3f);
-            meetingTable.GetComponent<Renderer>().material = CreateMat(new Color(0.4f, 0.3f, 0.2f));
+            meetingTable.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.4f, 0.3f, 0.2f));
             meetingTable.transform.SetParent(meetingObj.transform);
 
             // Coordinator Desk (center)
@@ -95,7 +86,7 @@ namespace ClaudeCode3D.Scene
             coordDeskMesh.name = "CoordinatorDesk";
             coordDeskMesh.transform.position = new Vector3(0, 0.4f, floorDepth / 4f);
             coordDeskMesh.transform.localScale = new Vector3(4f, 0.8f, 2f);
-            coordDeskMesh.GetComponent<Renderer>().material = CreateMat(new Color(0.3f, 0.25f, 0.2f));
+            coordDeskMesh.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.3f, 0.25f, 0.2f));
             coordDeskMesh.transform.SetParent(coordObj.transform);
 
             // Coordinator monitor
@@ -103,7 +94,7 @@ namespace ClaudeCode3D.Scene
             coordMonitor.name = "CoordMonitor";
             coordMonitor.transform.position = new Vector3(0, 1.5f, floorDepth / 4f + 0.8f);
             coordMonitor.transform.localScale = new Vector3(2f, 1.2f, 1f);
-            coordMonitor.GetComponent<Renderer>().material = CreateMat(new Color(0.15f, 0.15f, 0.2f));
+            coordMonitor.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.15f, 0.15f, 0.2f));
             coordMonitor.transform.SetParent(coordObj.transform);
 
             // Inbox on coordinator desk
@@ -111,7 +102,7 @@ namespace ClaudeCode3D.Scene
             inbox.name = "Inbox";
             inbox.transform.position = new Vector3(1.5f, 1f, floorDepth / 4f);
             inbox.transform.localScale = new Vector3(0.6f, 0.4f, 0.8f);
-            inbox.GetComponent<Renderer>().material = CreateMat(new Color(0.7f, 0.5f, 0.3f));
+            inbox.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.7f, 0.5f, 0.3f));
             inbox.transform.SetParent(coordObj.transform);
 
             // Worker Zone (middle area)
@@ -136,7 +127,7 @@ namespace ClaudeCode3D.Scene
             coffee.name = "CoffeeMachine";
             coffee.transform.position = breakObj.transform.position + new Vector3(0, 0.6f, 0);
             coffee.transform.localScale = new Vector3(0.6f, 1.2f, 0.5f);
-            coffee.GetComponent<Renderer>().material = CreateMat(new Color(0.2f, 0.15f, 0.1f));
+            coffee.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.2f, 0.15f, 0.1f));
             coffee.transform.SetParent(breakObj.transform);
 
             // Sofa
@@ -144,7 +135,7 @@ namespace ClaudeCode3D.Scene
             sofa.name = "Sofa";
             sofa.transform.position = breakObj.transform.position + new Vector3(3f, 0.3f, 0);
             sofa.transform.localScale = new Vector3(3f, 0.6f, 1.2f);
-            sofa.GetComponent<Renderer>().material = CreateMat(new Color(0.3f, 0.5f, 0.7f));
+            sofa.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.3f, 0.5f, 0.7f));
             sofa.transform.SetParent(breakObj.transform);
 
             // Entrance
@@ -182,7 +173,7 @@ namespace ClaudeCode3D.Scene
             wall.name = name;
             wall.transform.position = pos;
             wall.transform.localScale = scale;
-            wall.GetComponent<Renderer>().material = CreateMat(color);
+            wall.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(color);
         }
 
         void CreateToolStations(Transform parent)
@@ -208,7 +199,7 @@ namespace ClaudeCode3D.Scene
                 station.name = $"ToolStation_{toolNames[i]}";
                 station.transform.position = new Vector3(startX + i * spacing, 0.5f, parent.position.z);
                 station.transform.localScale = new Vector3(2f, 1f, 1.5f);
-                station.GetComponent<Renderer>().material = CreateMat(toolColors[i]);
+                station.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(toolColors[i]);
                 station.transform.SetParent(parent);
 
                 // Label
@@ -222,7 +213,7 @@ namespace ClaudeCode3D.Scene
             shredder.name = "Shredder";
             shredder.transform.position = new Vector3(startX + toolNames.Length * spacing, 0.4f, parent.position.z);
             shredder.transform.localScale = new Vector3(1f, 0.8f, 0.8f);
-            shredder.GetComponent<Renderer>().material = CreateMat(new Color(0.5f, 0.5f, 0.5f));
+            shredder.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.5f, 0.5f, 0.5f));
             shredder.transform.SetParent(parent);
             shredderStation = shredder.transform;
         }

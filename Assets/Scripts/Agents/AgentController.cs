@@ -1,4 +1,5 @@
 using UnityEngine;
+using ClaudeCode3D.Core;
 using ClaudeCode3D.Scene;
 
 namespace ClaudeCode3D.Agents
@@ -40,7 +41,7 @@ namespace ClaudeCode3D.Agents
             body.transform.localPosition = new Vector3(0, 1f, 0);
             body.transform.localScale = new Vector3(0.6f, 0.6f, 0.6f);
             bodyRenderer = body.GetComponent<Renderer>();
-            normalMaterial = CreateMat(config.bodyColor);
+            normalMaterial = ClaudeCode3D.Core.MaterialFactory.Create(config.bodyColor);
             bodyRenderer.material = normalMaterial;
 
             // Head (sphere)
@@ -49,7 +50,7 @@ namespace ClaudeCode3D.Agents
             head.transform.SetParent(transform);
             head.transform.localPosition = new Vector3(0, 1.8f, 0);
             head.transform.localScale = new Vector3(0.4f, 0.4f, 0.4f);
-            head.GetComponent<Renderer>().material = CreateMat(new Color(0.9f, 0.8f, 0.7f)); // skin
+            head.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.9f, 0.8f, 0.7f)); // skin
 
             // Accent (hat/accessory on head)
             var accent = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -57,10 +58,10 @@ namespace ClaudeCode3D.Agents
             accent.transform.SetParent(head.transform);
             accent.transform.localPosition = new Vector3(0, 0.6f, 0);
             accent.transform.localScale = new Vector3(0.8f, 0.3f, 0.8f);
-            accent.GetComponent<Renderer>().material = CreateMat(config.accentColor);
+            accent.GetComponent<Renderer>().material = ClaudeCode3D.Core.MaterialFactory.Create(config.accentColor);
 
             // Error material (red)
-            errorMaterial = CreateMat(new Color(0.9f, 0.15f, 0.1f));
+            errorMaterial = ClaudeCode3D.Core.MaterialFactory.Create(new Color(0.9f, 0.15f, 0.1f));
 
             // State change handler
             StateMachine.OnStateChanged += OnStateChanged;
@@ -140,14 +141,5 @@ namespace ClaudeCode3D.Agents
             Destroy(gameObject);
         }
 
-        static Material CreateMat(Color color)
-        {
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) shader = Shader.Find("Standard");
-            var mat = new Material(shader);
-            mat.SetColor("_BaseColor", color);
-            mat.color = color;
-            return mat;
-        }
     }
 }
