@@ -60,19 +60,41 @@ namespace ClaudeCode3D.UI
 
         void DrawHeadBubbles()
         {
+            var cam = Camera.main;
+            if (cam == null) return;
+
+            var allAgents = AgentManager.Instance?.AllAgents;
+            if (allAgents == null) return;
+
             var hovered = Interaction.InteractionManager.Instance?.HoveredAgent;
-            if (hovered == null) return;
 
-            Vector3 worldPos = hovered.transform.position + Vector3.up * 2.5f;
-            Vector3 screenPos = Camera.main.WorldToScreenPoint(worldPos);
+            foreach (var agent in allAgents)
+            {
+                if (agent == null) continue;
 
-            if (screenPos.z <= 0) return;
+                Vector3 worldPos = agent.transform.position + Vector3.up * 2.5f;
+                Vector3 screenPos = cam.WorldToScreenPoint(worldPos);
 
-            float y = Screen.height - screenPos.y;
-            string info = $"{hovered.AgentType}\n{hovered.StateMachine.Current}";
+                if (screenPos.z <= 0) continue;
 
-            Rect rect = new Rect(screenPos.x - 60, y - 50, 120, 40);
-            GUI.Box(rect, info, bubbleStyle);
+                float y = Screen.height - screenPos.y;
+
+                // Basic bubble: type + state (always visible)
+                string info = $"{agent.AgentType}\n{agent.StateMachine.Current}";
+                if (!string.IsNullOrEmpty(agent.CurrentToolName))
+                    info += $"\n[{agent.CurrentToolName}]";
+
+                float boxHeight = string.IsNullOrEmpty(agent.CurrentToolName) ? 40 : 55;
+                Rect rect = new Rect(screenPos.x - 70, y - boxHeight - 10, 140, boxHeight);
+                GUI.Box(rect, info, bubbleStyle);
+
+                // Extended detail on hover
+                if (hovered == agent)
+                {
+                    Rect detailRect = new Rect(screenPos.x - 90, y - boxHeight - 40, 180, 25);
+                    GUI.Box(detailRect, $"ID: {agent.AgentId}", bubbleStyle);
+                }
+            }
         }
 
         void DrawDetailPanel()

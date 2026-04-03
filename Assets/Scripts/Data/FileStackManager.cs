@@ -9,6 +9,7 @@ namespace ClaudeCode3D.Data
         public static FileStackManager Instance { get; private set; }
 
         readonly Dictionary<string, FileStack> stacks = new();
+        readonly Dictionary<string, string> toolUseIdToName = new();
         EventBridge eventBridge;
 
         void Awake()
@@ -30,11 +31,31 @@ namespace ClaudeCode3D.Data
 
             switch (evt.type)
             {
+                case VizEventType.ToolStart:
+                    // Track toolUseId -> toolName so we can resolve on ToolEnd
+                    if (evt.data?.toolUseId != null && evt.data.toolName != null)
+                    {
+                        toolUseIdToName[evt.data.toolUseId] = evt.data.toolName;
+                        Debug.Log($"[FileStackManager] ToolStart: {evt.data.toolName} (id={evt.data.toolUseId}) agent={agentId}");
+                    }
+                    break;
+
                 case VizEventType.ToolEnd:
+                    // Resolve tool name from tracked ToolStart events
+                    string toolName = evt.data?.toolName;
+                    if (string.IsNullOrEmpty(toolName) && evt.data?.toolUseId != null)
+                    {
+                        toolUseIdToName.TryGetValue(evt.data.toolUseId, out toolName);
+                        toolUseIdToName.Remove(evt.data.toolUseId);
+                    }
+                    toolName ??= "file";
+
+                    Debug.Log($"[FileStackManager] ToolEnd: {toolName} agent={agentId} hasResult={evt.data?.toolResult != null}");
+
                     // File operation completed - add file to stack
                     if (evt.data?.toolResult != null)
                     {
-                        AddFile(agentId, evt.data.toolName ?? "file", evt.data.filePath);
+                        AddFile(agentId, toolName, evt.data.filePath);
                     }
                     break;
 
@@ -52,9 +73,17 @@ namespace ClaudeCode3D.Data
 
         void AddFile(string agentId, string toolName, string filePath)
         {
+            Debug.Log($"[FileStackManager] AddFile: agent={agentId} tool={toolName} path={filePath}");
             var stack = GetOrCreateStack(agentId);
             if (stack != null)
+            {
                 stack.AddFile(toolName, filePath);
+                Debug.Log($"[FileStackManager] File added to stack for {agentId}");
+            }
+            else
+            {
+                Debug.LogWarning($"[FileStackManager] Could not get/create stack for agent={agentId} (desk not found)");
+            }
         }
 
         void UpdateContextSize(string agentId, int tokens)

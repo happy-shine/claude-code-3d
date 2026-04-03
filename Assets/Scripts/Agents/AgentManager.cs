@@ -54,13 +54,16 @@ namespace ClaudeCode3D.Agents
                     break;
 
                 case VizEventType.ToolStart:
-                    GetOrCreateAgent(evt.agentId).StateMachine.TransitionTo(AgentState.UsingTool);
+                    var toolAgent = GetOrCreateAgent(evt.agentId);
+                    toolAgent.StateMachine.TransitionTo(AgentState.UsingTool);
+                    toolAgent.CurrentToolName = evt.data?.toolName;
                     break;
 
                 case VizEventType.ToolEnd:
-                    GetOrCreateAgent(evt.agentId).StateMachine.TransitionTo(AgentState.Working);
-                    var agent = GetOrCreateAgent(evt.agentId);
-                    agent.MoveToDesk();
+                    var endAgent = GetOrCreateAgent(evt.agentId);
+                    endAgent.StateMachine.TransitionTo(AgentState.Working);
+                    endAgent.CurrentToolName = null;
+                    endAgent.MoveToDesk();
                     break;
 
                 case VizEventType.LLMTurn:

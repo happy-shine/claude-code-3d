@@ -10,6 +10,7 @@ namespace ClaudeCode3D.Agents
         public string AgentType { get; private set; }
         public AgentStateMachine StateMachine { get; private set; } = new();
         public DeskInfo AssignedDesk { get; set; }
+        public string CurrentToolName { get; set; }
 
         [Header("Movement")]
         public float moveSpeed = 5f;
