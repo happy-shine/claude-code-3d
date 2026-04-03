@@ -53,19 +53,22 @@ namespace ClaudeCode3D.Data
         void AddFile(string agentId, string toolName, string filePath)
         {
             var stack = GetOrCreateStack(agentId);
-            stack.AddFile(toolName, filePath);
+            if (stack != null)
+                stack.AddFile(toolName, filePath);
         }
 
         void UpdateContextSize(string agentId, int tokens)
         {
             var stack = GetOrCreateStack(agentId);
-            stack.UpdateContextIndicator(tokens);
+            if (stack != null)
+                stack.UpdateContextIndicator(tokens);
         }
 
         void ShrinkStack(string agentId)
         {
             var stack = GetOrCreateStack(agentId);
-            stack.Compact();
+            if (stack != null)
+                stack.Compact();
         }
 
         FileStack GetOrCreateStack(string agentId)
@@ -73,7 +76,7 @@ namespace ClaudeCode3D.Data
             if (!stacks.TryGetValue(agentId, out var stack))
             {
                 var desk = Scene.DeskManager.Instance?.GetDesk(agentId);
-                if (desk == null) return new FileStack(null);
+                if (desk == null) return null;
 
                 var stackObj = new GameObject($"FileStack_{agentId}");
                 stackObj.transform.position = desk.deskTransform.position + new Vector3(-1f, 0.5f, 0);
@@ -97,10 +100,10 @@ namespace ClaudeCode3D.Data
         int maxContextTokens = 200000; // 200k context window
         float currentContextRatio = 0;
 
-        public FileStack(Transform parent) { }
-
         public void AddFile(string toolName, string filePath)
         {
+            if (transform == null) return;
+
             var file = GameObject.CreatePrimitive(PrimitiveType.Cube);
             file.name = $"File_{files.Count}";
             file.transform.SetParent(transform);
@@ -137,6 +140,8 @@ namespace ClaudeCode3D.Data
 
         public void Compact()
         {
+            if (transform == null) return;
+
             // Remove most files, leave one "summary" file
             for (int i = files.Count - 1; i >= 1; i--)
             {

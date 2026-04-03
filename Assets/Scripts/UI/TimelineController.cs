@@ -11,19 +11,25 @@ namespace ClaudeCode3D.UI
 
         public bool IsPlaying { get; private set; }
         public float PlaybackSpeed { get; set; } = 1f;
-        public float Progress => totalDuration > 0 ? currentTime / totalDuration : 0;
+        public float Progress => compressedDuration > 0 ? currentTime / compressedDuration : 0;
 
         List<VisualizationEvent> events = new();
         int currentEventIndex;
         float currentTime;
         float totalDuration;
+        float compressedDuration;
         float startTimestamp;
+
+        // Gap compression: maps each event index to its compressed timestamp
+        List<float> compressedTimestamps = new();
+        const float GapThreshold = 30f;    // gaps larger than 30s get compressed
+        const float CompressedGap = 2f;    // compressed gaps become 2s
 
         EventBridge eventBridge;
         bool isReplayMode;
 
         // UI
-        readonly float[] speedOptions = { 0.5f, 1f, 2f, 5f };
+        float[] speedOptions = { 0.5f, 1f, 2f, 5f, 10f };
         int selectedSpeed = 1;
 
         void Awake()
@@ -47,6 +53,9 @@ namespace ClaudeCode3D.UI
                 startTimestamp = (float)events[0].ParsedTime.Subtract(events[0].ParsedTime.Date).TotalSeconds;
                 var lastTime = events[events.Count - 1].ParsedTime;
                 totalDuration = (float)(lastTime - events[0].ParsedTime).TotalSeconds;
+
+                // Build compressed timeline: compress gaps > 30s down to 2s
+                BuildCompressedTimeline();
             }
 
             currentEventIndex = 0;
@@ -54,7 +63,37 @@ namespace ClaudeCode3D.UI
             isReplayMode = true;
             IsPlaying = false;
 
-            Debug.Log($"[Timeline] Loaded {events.Count} events, duration: {totalDuration:F1}s");
+            // Auto-set playback speed so full replay takes ~60s
+            if (compressedDuration > 60f)
+            {
+                PlaybackSpeed = compressedDuration / 60f;
+                // Find the closest speed option or add a custom one
+                Debug.Log($"[Timeline] Auto-speed set to {PlaybackSpeed:F1}x for {compressedDuration:F1}s compressed duration");
+            }
+
+            Debug.Log($"[Timeline] Loaded {events.Count} events, raw duration: {totalDuration:F1}s, compressed: {compressedDuration:F1}s");
+        }
+
+        void BuildCompressedTimeline()
+        {
+            compressedTimestamps.Clear();
+            if (events.Count == 0) { compressedDuration = 0; return; }
+
+            compressedTimestamps.Add(0f); // first event at t=0
+            float compressed = 0f;
+
+            for (int i = 1; i < events.Count; i++)
+            {
+                float realGap = (float)(events[i].ParsedTime - events[i - 1].ParsedTime).TotalSeconds;
+                if (realGap > GapThreshold)
+                    compressed += CompressedGap;
+                else
+                    compressed += realGap;
+
+                compressedTimestamps.Add(compressed);
+            }
+
+            compressedDuration = compressed;
         }
 
         public void Play() { IsPlaying = true; }
@@ -63,14 +102,12 @@ namespace ClaudeCode3D.UI
 
         public void SeekTo(float normalizedTime)
         {
-            currentTime = normalizedTime * totalDuration;
-            // Find correct event index
+            currentTime = normalizedTime * compressedDuration;
+            // Find correct event index using compressed timestamps
             currentEventIndex = 0;
-            float targetTime = currentTime;
-            for (int i = 0; i < events.Count; i++)
+            for (int i = 0; i < compressedTimestamps.Count; i++)
             {
-                float eventTime = (float)(events[i].ParsedTime - events[0].ParsedTime).TotalSeconds;
-                if (eventTime > targetTime) break;
+                if (compressedTimestamps[i] > currentTime) break;
                 currentEventIndex = i;
             }
         }
@@ -81,11 +118,12 @@ namespace ClaudeCode3D.UI
 
             currentTime += Time.deltaTime * PlaybackSpeed;
 
-            // Dispatch events that should have fired by now
+            // Dispatch events that should have fired by now (using compressed timestamps)
             while (currentEventIndex < events.Count)
             {
-                float eventTime = (float)(events[currentEventIndex].ParsedTime - events[0].ParsedTime).TotalSeconds;
-                if (eventTime > currentTime) break;
+                if (currentEventIndex < compressedTimestamps.Count &&
+                    compressedTimestamps[currentEventIndex] > currentTime)
+                    break;
 
                 eventBridge?.InjectEvent(events[currentEventIndex]);
                 currentEventIndex++;
@@ -149,8 +187,8 @@ namespace ClaudeCode3D.UI
             }
 
             // Time display
-            string timeStr = $"{currentTime:F1}s / {totalDuration:F1}s ({events.Count} events)";
-            GUI.Label(new Rect(barX, barY - 20, 300, 20), timeStr);
+            string timeStr = $"{currentTime:F1}s / {compressedDuration:F1}s ({events.Count} events) [{PlaybackSpeed:F1}x]";
+            GUI.Label(new Rect(barX, barY - 20, 400, 20), timeStr);
         }
     }
 }
