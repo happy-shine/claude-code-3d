@@ -9,10 +9,22 @@ namespace ClaudeCode3D.Data
     {
         public static FileStackManager Instance { get; private set; }
 
+        // Per-agent we now keep three stacks keyed by "agentId:category"
         readonly Dictionary<string, FileStack> stacks = new();
         readonly Dictionary<string, string> toolUseIdToName = new();
         readonly Dictionary<string, string> toolUseIdToInput = new();
         EventBridge eventBridge;
+
+        // Category colors
+        static readonly Color ReadColor  = new(0.3f, 0.6f, 0.9f);
+        static readonly Color EditColor  = new(0.9f, 0.7f, 0.2f);
+        static readonly Color OtherColor = new(0.7f, 0.7f, 0.7f);
+
+        // Desk-relative X offsets for each stack (left / center / right)
+        const float ReadX  = -1.2f;
+        const float EditX  =  0.0f;
+        const float OtherX =  1.2f;
+        const float StackY =  0.5f; // height above desk origin
 
         void Awake()
         {
@@ -59,7 +71,7 @@ namespace ClaudeCode3D.Data
 
                     Debug.Log($"[FileStackManager] ToolEnd: {toolName} agent={agentId} hasResult={evt.data?.toolResult != null}");
 
-                    // File operation completed - add file to stack
+                    // File operation completed - add file to the correct stack
                     if (evt.data?.toolResult != null)
                     {
                         string content = BuildContent(toolName, toolInput, evt.data.toolResult);
@@ -69,34 +81,65 @@ namespace ClaudeCode3D.Data
                         {
                             filePath = TryExtractFilePath(toolInput);
                         }
-                        AddFile(agentId, toolName, filePath, content);
+                        FileCategory cat = CategorizeTool(toolName);
+                        AddFile(agentId, toolName, filePath, content, cat);
                     }
                     break;
 
                 case VizEventType.LLMTurn:
-                    // Update context size visualization
+                    // Update context size visualization on all stacks for this agent
                     UpdateContextSize(agentId, evt.data?.inputTokens ?? 0);
                     break;
 
                 case VizEventType.ContextCompact:
-                    // Shrink the file stack
-                    ShrinkStack(agentId);
+                    // Shrink all stacks for this agent
+                    ShrinkStacks(agentId);
                     break;
             }
         }
 
-        void AddFile(string agentId, string toolName, string filePath, string content = null)
+        static FileCategory CategorizeTool(string toolName)
         {
-            Debug.Log($"[FileStackManager] AddFile: agent={agentId} tool={toolName} path={filePath}");
-            var stack = GetOrCreateStack(agentId);
+            return toolName switch
+            {
+                "Read" => FileCategory.Read,
+                "Edit" => FileCategory.Edit,
+                _      => FileCategory.Other
+            };
+        }
+
+        static Color ColorForCategory(FileCategory cat)
+        {
+            return cat switch
+            {
+                FileCategory.Read => ReadColor,
+                FileCategory.Edit => EditColor,
+                _                 => OtherColor
+            };
+        }
+
+        static float XOffsetForCategory(FileCategory cat)
+        {
+            return cat switch
+            {
+                FileCategory.Read => ReadX,
+                FileCategory.Edit => EditX,
+                _                 => OtherX
+            };
+        }
+
+        void AddFile(string agentId, string toolName, string filePath, string content, FileCategory cat)
+        {
+            Debug.Log($"[FileStackManager] AddFile: agent={agentId} tool={toolName} cat={cat} path={filePath}");
+            var stack = GetOrCreateStack(agentId, cat);
             if (stack != null)
             {
-                stack.AddFile(toolName, filePath, content);
-                Debug.Log($"[FileStackManager] File added to stack for {agentId}");
+                stack.AddFile(toolName, filePath, content, cat);
+                Debug.Log($"[FileStackManager] File added to {cat} stack for {agentId}");
             }
             else
             {
-                Debug.LogWarning($"[FileStackManager] Could not get/create stack for agent={agentId} (desk not found)");
+                Debug.LogWarning($"[FileStackManager] Could not get/create {cat} stack for agent={agentId} (desk not found)");
             }
         }
 
@@ -149,30 +192,57 @@ namespace ClaudeCode3D.Data
 
         void UpdateContextSize(string agentId, int tokens)
         {
-            var stack = GetOrCreateStack(agentId);
-            if (stack != null)
-                stack.UpdateContextIndicator(tokens);
+            foreach (FileCategory cat in System.Enum.GetValues(typeof(FileCategory)))
+            {
+                string key = $"{agentId}:{cat}";
+                if (stacks.TryGetValue(key, out var stack))
+                    stack.UpdateContextIndicator(tokens);
+            }
         }
 
-        void ShrinkStack(string agentId)
+        void ShrinkStacks(string agentId)
         {
-            var stack = GetOrCreateStack(agentId);
-            if (stack != null)
-                stack.Compact();
+            foreach (FileCategory cat in System.Enum.GetValues(typeof(FileCategory)))
+            {
+                string key = $"{agentId}:{cat}";
+                if (stacks.TryGetValue(key, out var stack))
+                    stack.Compact();
+            }
         }
 
-        FileStack GetOrCreateStack(string agentId)
+        FileStack GetOrCreateStack(string agentId, FileCategory cat)
         {
-            if (!stacks.TryGetValue(agentId, out var stack))
+            string key = $"{agentId}:{cat}";
+            if (!stacks.TryGetValue(key, out var stack))
             {
                 var desk = Scene.DeskManager.Instance?.GetDesk(agentId);
                 if (desk == null) return null;
 
-                var stackObj = new GameObject($"FileStack_{agentId}");
-                stackObj.transform.position = desk.deskTransform.position + new Vector3(-1f, 0.5f, 0);
+                float xOffset = XOffsetForCategory(cat);
+                Color color = ColorForCategory(cat);
+
+                // Create stack root
+                var stackObj = new GameObject($"FileStack_{agentId}_{cat}");
+                stackObj.transform.position = desk.deskTransform.position + new Vector3(xOffset, StackY, 0);
                 stackObj.transform.SetParent(desk.deskTransform);
+
                 stack = stackObj.AddComponent<FileStack>();
-                stacks[agentId] = stack;
+                stack.category = cat;
+
+                // Create a thin colored indicator bar above the stack
+                var indicator = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                indicator.name = $"Indicator_{cat}";
+                indicator.transform.SetParent(stackObj.transform);
+                indicator.transform.localPosition = new Vector3(0, -0.05f, 0); // just below where files start
+                indicator.transform.localScale = new Vector3(0.5f, 0.015f, 0.35f); // thin bar
+                var indicatorMat = MaterialFactory.Create(color);
+                indicator.GetComponent<Renderer>().material = indicatorMat;
+
+                // Disable collider on indicator so it doesn't interfere with file clicks
+                var col = indicator.GetComponent<Collider>();
+                if (col != null) col.enabled = false;
+
+                stacks[key] = stack;
             }
             return stack;
         }
@@ -186,11 +256,12 @@ namespace ClaudeCode3D.Data
 
     public class FileStack : MonoBehaviour
     {
+        public FileCategory category;
         readonly List<GameObject> files = new();
         int maxContextTokens = 200000; // 200k context window
         float currentContextRatio = 0;
 
-        public void AddFile(string toolName, string filePath, string content = null)
+        public void AddFile(string toolName, string filePath, string content, FileCategory cat)
         {
             if (transform == null) return;
 
@@ -200,13 +271,12 @@ namespace ClaudeCode3D.Data
             file.transform.localPosition = new Vector3(0, files.Count * 0.08f, 0);
             file.transform.localScale = new Vector3(0.5f, 0.06f, 0.35f);
 
-            // Color by file type
-            Color color = toolName switch
+            // Color by category
+            Color color = cat switch
             {
-                "Write" => new Color(0.4f, 0.8f, 0.4f),
-                "Edit" => new Color(0.9f, 0.7f, 0.2f),
-                "Read" => new Color(0.3f, 0.6f, 0.9f),
-                _ => new Color(0.8f, 0.8f, 0.8f)
+                FileCategory.Read => new Color(0.3f, 0.6f, 0.9f),
+                FileCategory.Edit => new Color(0.9f, 0.7f, 0.2f),
+                _                 => new Color(0.7f, 0.7f, 0.7f)
             };
 
             var mat = MaterialFactory.Create(color);
@@ -217,6 +287,7 @@ namespace ClaudeCode3D.Data
             info.toolName = toolName;
             info.filePath = filePath;
             info.content = content;
+            info.category = cat;
 
             files.Add(file);
 
@@ -254,7 +325,13 @@ namespace ClaudeCode3D.Data
                 summary.transform.localPosition = Vector3.zero;
                 summary.transform.localScale = new Vector3(0.5f, 0.06f, 0.35f);
 
-                var mat = MaterialFactory.Create(new Color(1f, 1f, 0.5f));
+                Color color = category switch
+                {
+                    FileCategory.Read => new Color(0.3f, 0.6f, 0.9f),
+                    FileCategory.Edit => new Color(0.9f, 0.7f, 0.2f),
+                    _                 => new Color(0.7f, 0.7f, 0.7f)
+                };
+                var mat = MaterialFactory.Create(color);
                 summary.GetComponent<Renderer>().material = mat;
                 files.Add(summary);
             }
