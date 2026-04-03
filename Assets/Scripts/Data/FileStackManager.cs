@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using Newtonsoft.Json.Linq;
 using ClaudeCode3D.Core;
@@ -82,7 +84,11 @@ namespace ClaudeCode3D.Data
                             filePath = TryExtractFilePath(toolInput);
                         }
                         FileCategory cat = CategorizeTool(toolName);
-                        AddFile(agentId, toolName, filePath, content, cat);
+
+                        // Try to extract an image from content or toolInput
+                        TryExtractImage(content, toolInput, out Texture2D imageTexture);
+
+                        AddFile(agentId, toolName, filePath, content, cat, imageTexture);
                     }
                     break;
 
@@ -128,13 +134,13 @@ namespace ClaudeCode3D.Data
             };
         }
 
-        void AddFile(string agentId, string toolName, string filePath, string content, FileCategory cat)
+        void AddFile(string agentId, string toolName, string filePath, string content, FileCategory cat, Texture2D imageTexture = null)
         {
-            Debug.Log($"[FileStackManager] AddFile: agent={agentId} tool={toolName} cat={cat} path={filePath}");
+            Debug.Log($"[FileStackManager] AddFile: agent={agentId} tool={toolName} cat={cat} path={filePath} hasImage={imageTexture != null}");
             var stack = GetOrCreateStack(agentId, cat);
             if (stack != null)
             {
-                stack.AddFile(toolName, filePath, content, cat);
+                stack.AddFile(toolName, filePath, content, cat, imageTexture);
                 Debug.Log($"[FileStackManager] File added to {cat} stack for {agentId}");
             }
             else
@@ -188,6 +194,91 @@ namespace ClaudeCode3D.Data
             {
                 return null;
             }
+        }
+
+        static readonly Regex ImagePathRegex = new(
+            @"(?:^|[""'\s,;:=])([^\s""']+\.(?:png|jpg|jpeg|gif|bmp))\b",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        static readonly Regex Base64DataRegex = new(
+            @"""data""\s*:\s*""([A-Za-z0-9+/=\s]+)""",
+            RegexOptions.Compiled);
+
+        void TryExtractImage(string content, string toolInput, out Texture2D texture)
+        {
+            texture = null;
+
+            // 1. Check toolInput for an explicit image_path field
+            if (!string.IsNullOrEmpty(toolInput))
+            {
+                try
+                {
+                    var obj = JObject.Parse(toolInput);
+                    string imagePath = obj["image_path"]?.ToString();
+                    if (!string.IsNullOrEmpty(imagePath) && File.Exists(imagePath))
+                    {
+                        texture = LoadTextureFromFile(imagePath);
+                        if (texture != null) return;
+                    }
+                }
+                catch { /* not JSON or no image_path */ }
+            }
+
+            string combined = (content ?? "") + "\n" + (toolInput ?? "");
+
+            // 2. Base64 image detection: content contains "type":"base64" and "data":"..."
+            if (combined.Contains("\"type\":\"base64\"") || combined.Contains("\"type\": \"base64\""))
+            {
+                var match = Base64DataRegex.Match(combined);
+                if (match.Success)
+                {
+                    try
+                    {
+                        string base64 = match.Groups[1].Value.Replace("\n", "").Replace("\r", "").Replace(" ", "");
+                        byte[] bytes = System.Convert.FromBase64String(base64);
+                        var tex = new Texture2D(2, 2);
+                        if (tex.LoadImage(bytes))
+                        {
+                            texture = tex;
+                            return;
+                        }
+                        Object.Destroy(tex);
+                    }
+                    catch (System.Exception e)
+                    {
+                        Debug.LogWarning($"[FileStackManager] Failed to decode base64 image: {e.Message}");
+                    }
+                }
+            }
+
+            // 3. Image file path detection
+            var pathMatch = ImagePathRegex.Match(combined);
+            if (pathMatch.Success)
+            {
+                string path = pathMatch.Groups[1].Value;
+                if (File.Exists(path))
+                {
+                    texture = LoadTextureFromFile(path);
+                    if (texture != null) return;
+                }
+            }
+        }
+
+        static Texture2D LoadTextureFromFile(string path)
+        {
+            try
+            {
+                byte[] bytes = File.ReadAllBytes(path);
+                var tex = new Texture2D(2, 2);
+                if (tex.LoadImage(bytes))
+                    return tex;
+                Object.Destroy(tex);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"[FileStackManager] Failed to load image from {path}: {e.Message}");
+            }
+            return null;
         }
 
         void UpdateContextSize(string agentId, int tokens)
@@ -261,7 +352,7 @@ namespace ClaudeCode3D.Data
         int maxContextTokens = 200000; // 200k context window
         float currentContextRatio = 0;
 
-        public void AddFile(string toolName, string filePath, string content, FileCategory cat)
+        public void AddFile(string toolName, string filePath, string content, FileCategory cat, Texture2D imageTexture = null)
         {
             if (transform == null) return;
 
@@ -288,6 +379,16 @@ namespace ClaudeCode3D.Data
             info.filePath = filePath;
             info.content = content;
             info.category = cat;
+
+            // Attach image data if present
+            if (imageTexture != null)
+            {
+                info.imageTexture = imageTexture;
+                info.hasImage = true;
+
+                // Show a tiny thumbnail on the cube's top face by setting material texture
+                mat.mainTexture = imageTexture;
+            }
 
             files.Add(file);
 

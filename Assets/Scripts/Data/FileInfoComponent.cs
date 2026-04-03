@@ -10,5 +10,7 @@ namespace ClaudeCode3D.Data
         public string filePath;
         public string content; // tool result or formatted diff
         public FileCategory category;
+        public Texture2D imageTexture;
+        public bool hasImage;
     }
 }

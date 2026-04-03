@@ -20,6 +20,8 @@ namespace ClaudeCode3D.UI
         string filePreviewContent;
         Rect filePreviewRect;
         Vector2 filePreviewScroll;
+        Texture2D filePreviewImage;
+        bool filePreviewHasImage;
 
         // Head bubble
         GUIStyle bubbleStyle;
@@ -183,6 +185,8 @@ namespace ClaudeCode3D.UI
         {
             filePreviewTitle = $"[{fileInfo.toolName}] {fileInfo.filePath ?? "unknown"}";
             filePreviewContent = fileInfo.content ?? "(no content)";
+            filePreviewImage = fileInfo.imageTexture;
+            filePreviewHasImage = fileInfo.hasImage && fileInfo.imageTexture != null;
             showFilePreview = true;
             filePreviewScroll = Vector2.zero;
         }
@@ -196,6 +200,30 @@ namespace ClaudeCode3D.UI
         {
             filePreviewScroll = GUILayout.BeginScrollView(filePreviewScroll);
 
+            // Draw image first if present
+            if (filePreviewHasImage && filePreviewImage != null)
+            {
+                // Scale image to fit within the preview window width
+                float maxWidth = filePreviewRect.width - 30f; // account for scrollbar and margins
+                float aspect = (float)filePreviewImage.height / filePreviewImage.width;
+                float drawWidth = Mathf.Min(maxWidth, filePreviewImage.width);
+                float drawHeight = drawWidth * aspect;
+
+                // Cap height so the image doesn't dominate the window
+                float maxHeight = filePreviewRect.height * 0.6f;
+                if (drawHeight > maxHeight)
+                {
+                    drawHeight = maxHeight;
+                    drawWidth = drawHeight / aspect;
+                }
+
+                Rect imageRect = GUILayoutUtility.GetRect(drawWidth, drawHeight);
+                GUI.DrawTexture(imageRect, filePreviewImage, ScaleMode.ScaleToFit);
+
+                GUILayout.Space(8);
+            }
+
+            // Draw text content
             string[] lines = filePreviewContent.Split('\n');
             foreach (string line in lines)
             {
