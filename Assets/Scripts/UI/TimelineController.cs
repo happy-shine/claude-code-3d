@@ -10,27 +10,19 @@ namespace ClaudeCode3D.UI
         public static TimelineController Instance { get; private set; }
 
         public bool IsPlaying { get; private set; }
-        public float PlaybackSpeed { get; set; } = 1f;
-        public float Progress => compressedDuration > 0 ? currentTime / compressedDuration : 0;
+        public float EventInterval { get; set; } = 0.5f; // seconds between events
+        public float Progress => events.Count > 0 ? (float)currentEventIndex / events.Count : 0;
 
         List<VisualizationEvent> events = new();
         int currentEventIndex;
-        float currentTime;
-        float totalDuration;
-        float compressedDuration;
-        float startTimestamp;
-
-        // Gap compression: maps each event index to its compressed timestamp
-        List<float> compressedTimestamps = new();
-        const float GapThreshold = 30f;    // gaps larger than 30s get compressed
-        const float CompressedGap = 2f;    // compressed gaps become 2s
+        float timeSinceLastEvent;
 
         EventBridge eventBridge;
         bool isReplayMode;
 
-        // UI
-        float[] speedOptions = { 0.5f, 1f, 2f, 5f, 10f };
-        int selectedSpeed = 1;
+        // Interval options (seconds per event)
+        readonly float[] intervalOptions = { 0.1f, 0.25f, 0.5f, 1f, 2f };
+        int selectedInterval = 2; // default 0.5s
 
         void Awake()
         {
@@ -48,88 +40,46 @@ namespace ClaudeCode3D.UI
             var parser = new SessionParser();
             events = parser.ParseSessionFile(sessionFilePath);
 
-            if (events.Count > 0)
-            {
-                startTimestamp = (float)events[0].ParsedTime.Subtract(events[0].ParsedTime.Date).TotalSeconds;
-                var lastTime = events[events.Count - 1].ParsedTime;
-                totalDuration = (float)(lastTime - events[0].ParsedTime).TotalSeconds;
-
-                // Build compressed timeline: compress gaps > 30s down to 2s
-                BuildCompressedTimeline();
-            }
-
             currentEventIndex = 0;
-            currentTime = 0;
+            timeSinceLastEvent = 0;
             isReplayMode = true;
             IsPlaying = false;
 
-            // Auto-set playback speed so full replay takes ~60s
-            if (compressedDuration > 60f)
-            {
-                PlaybackSpeed = compressedDuration / 60f;
-                // Find the closest speed option or add a custom one
-                Debug.Log($"[Timeline] Auto-speed set to {PlaybackSpeed:F1}x for {compressedDuration:F1}s compressed duration");
-            }
-
-            Debug.Log($"[Timeline] Loaded {events.Count} events, raw duration: {totalDuration:F1}s, compressed: {compressedDuration:F1}s");
-        }
-
-        void BuildCompressedTimeline()
-        {
-            compressedTimestamps.Clear();
-            if (events.Count == 0) { compressedDuration = 0; return; }
-
-            compressedTimestamps.Add(0f); // first event at t=0
-            float compressed = 0f;
-
-            for (int i = 1; i < events.Count; i++)
-            {
-                float realGap = (float)(events[i].ParsedTime - events[i - 1].ParsedTime).TotalSeconds;
-                if (realGap > GapThreshold)
-                    compressed += CompressedGap;
-                else
-                    compressed += realGap;
-
-                compressedTimestamps.Add(compressed);
-            }
-
-            compressedDuration = compressed;
+            Debug.Log($"[Timeline] Loaded {events.Count} events, interval: {EventInterval}s/event, est. duration: {events.Count * EventInterval:F0}s");
         }
 
         public void Play() { IsPlaying = true; }
         public void Pause() { IsPlaying = false; }
-        public void Stop() { IsPlaying = false; currentTime = 0; currentEventIndex = 0; }
 
-        public void SeekTo(float normalizedTime)
+        public void Stop()
         {
-            currentTime = normalizedTime * compressedDuration;
-            // Find correct event index using compressed timestamps
+            IsPlaying = false;
             currentEventIndex = 0;
-            for (int i = 0; i < compressedTimestamps.Count; i++)
-            {
-                if (compressedTimestamps[i] > currentTime) break;
-                currentEventIndex = i;
-            }
+            timeSinceLastEvent = 0;
+        }
+
+        public void SeekTo(float normalizedPosition)
+        {
+            currentEventIndex = Mathf.Clamp(
+                Mathf.FloorToInt(normalizedPosition * events.Count),
+                0, events.Count - 1);
+            timeSinceLastEvent = 0;
         }
 
         void Update()
         {
             if (!isReplayMode || !IsPlaying || events.Count == 0) return;
 
-            currentTime += Time.deltaTime * PlaybackSpeed;
+            timeSinceLastEvent += Time.deltaTime;
 
-            // Dispatch events that should have fired by now (using compressed timestamps)
-            while (currentEventIndex < events.Count)
+            // Dispatch next event when interval elapsed
+            while (timeSinceLastEvent >= EventInterval && currentEventIndex < events.Count)
             {
-                if (currentEventIndex < compressedTimestamps.Count &&
-                    compressedTimestamps[currentEventIndex] > currentTime)
-                    break;
-
                 eventBridge?.InjectEvent(events[currentEventIndex]);
                 currentEventIndex++;
+                timeSinceLastEvent -= EventInterval;
             }
 
-            // Check if replay complete
             if (currentEventIndex >= events.Count)
             {
                 IsPlaying = false;
@@ -144,14 +94,21 @@ namespace ClaudeCode3D.UI
             float barHeight = 40f;
             float barY = Screen.height - barHeight - 10f;
             float barX = 120f;
-            float barWidth = Screen.width - 240f;
+            float barWidth = Screen.width - 300f;
 
             // Background
             GUI.Box(new Rect(barX - 10, barY - 5, barWidth + 20, barHeight + 10), "");
 
             // Progress bar
             GUI.Box(new Rect(barX, barY + 5, barWidth, 10), "");
-            GUI.Box(new Rect(barX, barY + 5, barWidth * Progress, 10), "");
+            float fillWidth = barWidth * Progress;
+            if (fillWidth > 0)
+            {
+                var tex = new Texture2D(1, 1);
+                tex.SetPixel(0, 0, new Color(0.2f, 0.7f, 0.3f));
+                tex.Apply();
+                GUI.DrawTexture(new Rect(barX, barY + 5, fillWidth, 10), tex);
+            }
 
             // Scrubber (click to seek)
             if (Input.GetMouseButton(0))
@@ -174,21 +131,24 @@ namespace ClaudeCode3D.UI
             if (GUI.Button(new Rect(65, barY, 40, 30), "[]"))
                 Stop();
 
-            // Speed buttons
+            // Interval buttons (speed control)
             float speedX = barX + barWidth + 15;
-            for (int i = 0; i < speedOptions.Length; i++)
+            GUI.Label(new Rect(speedX, barY - 18, 200, 18), "sec/event:");
+            for (int i = 0; i < intervalOptions.Length; i++)
             {
-                string label = $"{speedOptions[i]}x";
-                if (GUI.Button(new Rect(speedX + i * 40, barY, 38, 30), label))
+                string label = $"{intervalOptions[i]}s";
+                bool isSelected = Mathf.Approximately(EventInterval, intervalOptions[i]);
+                var style = isSelected ? GUI.skin.box : GUI.skin.button;
+                if (GUI.Button(new Rect(speedX + i * 42, barY, 40, 30), label))
                 {
-                    PlaybackSpeed = speedOptions[i];
-                    selectedSpeed = i;
+                    EventInterval = intervalOptions[i];
+                    selectedInterval = i;
                 }
             }
 
-            // Time display
-            string timeStr = $"{currentTime:F1}s / {compressedDuration:F1}s ({events.Count} events) [{PlaybackSpeed:F1}x]";
-            GUI.Label(new Rect(barX, barY - 20, 400, 20), timeStr);
+            // Status display
+            string statusStr = $"Event {currentEventIndex}/{events.Count} | {EventInterval}s/event";
+            GUI.Label(new Rect(barX, barY - 20, 400, 20), statusStr);
         }
     }
 }
